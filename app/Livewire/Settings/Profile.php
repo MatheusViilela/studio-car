@@ -84,6 +84,10 @@ class Profile extends Component
     {
         $user = Auth::user();
 
+        if ($user->cannot('delete', $user)) {
+            return false;
+        }
+
         return ! $user instanceof MustVerifyEmail || $user->hasVerifiedEmail();
     }
 }

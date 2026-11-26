@@ -7,14 +7,24 @@
 
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf
-            <!-- Name -->
+            <!-- Company Name -->
             <flux:input
-                name="name"
-                :label="__('Name')"
-                :value="old('name')"
+                name="company_name"
+                :label="__('Dealership name')"
+                :value="old('company_name')"
                 type="text"
                 required
                 autofocus
+                autocomplete="organization"
+            />
+
+            <!-- Name -->
+            <flux:input
+                name="name"
+                :label="__('Your name')"
+                :value="old('name')"
+                type="text"
+                required
                 autocomplete="name"
                 :placeholder="__('Full name')"
             />

@@ -96,6 +96,27 @@ test('user can delete their account', function () {
     expect(auth()->check())->toBeFalse();
 });
 
+test('owner cannot delete their account', function () {
+    $owner = User::factory()->owner()->create();
+
+    $this->actingAs($owner);
+
+    Livewire::test('settings.delete-user-form')
+        ->set('password', 'password')
+        ->call('deleteUser')
+        ->assertForbidden();
+
+    expect($owner->fresh())->not->toBeNull();
+});
+
+test('profile page hides account deletion from the owner', function () {
+    $this->actingAs(User::factory()->owner()->create());
+
+    $this->get('/settings/profile')
+        ->assertOk()
+        ->assertDontSeeLivewire('settings.delete-user-form');
+});
+
 test('correct password must be provided to delete account', function () {
     $user = User::factory()->create();
 

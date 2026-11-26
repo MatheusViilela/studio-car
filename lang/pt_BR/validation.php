@@ -161,6 +161,7 @@ return [
     'custom' => [],
 
     'attributes' => [
+        'company_name' => 'nome da concessionária',
         'name' => 'nome',
         'email' => 'e-mail',
         'password' => 'senha',

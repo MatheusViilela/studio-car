@@ -18,6 +18,8 @@ class DeleteUserForm extends Component
      */
     public function deleteUser(Logout $logout): void
     {
+        $this->authorize('delete', Auth::user());
+
         $this->validate([
             'password' => $this->currentPasswordRules(),
         ]);

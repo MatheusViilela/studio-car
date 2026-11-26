@@ -15,6 +15,7 @@
     "Current password": "Senha atual",
     "Dark": "Escuro",
     "Dashboard": "Painel",
+    "Dealership name": "Nome da concessionária",
     "Delete account": "Excluir conta",
     "Delete your account and all of its resources": "Exclua sua conta e todos os dados vinculados a ela",
     "Don't have an account?": "Ainda não tem conta?",
@@ -75,5 +76,6 @@
     "Verify your email address": "Confirme seu e-mail",
     "Whoops!": "Ops!",
     "You are receiving this email because we received a password reset request for your account.": "Você está recebendo este e-mail porque recebemos um pedido de redefinição de senha para a sua conta.",
-    "Your email address is unverified.": "Seu e-mail ainda não foi confirmado."
+    "Your email address is unverified.": "Seu e-mail ainda não foi confirmado.",
+    "Your name": "Seu nome"
 }
