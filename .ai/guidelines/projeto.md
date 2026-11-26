@@ -32,6 +32,7 @@ Separação de responsabilidades:
 
 Regras:
 
+- Componentes Livewire sempre no formato class-based (classe em `app/Livewire`, view em `resources/views/livewire`). Não usar single-file (SFC) nem multi-file (MFC). O `config/livewire.php` já define `make_command.type = class`.
 - O Component recebe o Service por injeção no método (`public function save(VehicleService $service)`) e fica fino.
 - O Service recebe dados simples (models, arrays, DTOs), nunca o Form ou o Component. Assim ele é reaproveitável em API, commands e testes.
 - Toda escrita com múltiplas tabelas usa `DB::transaction`.
