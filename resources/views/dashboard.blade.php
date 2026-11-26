@@ -1,18 +1,13 @@
 <x-layouts::app :title="__('Dashboard')">
-    <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
-        <div class="grid auto-rows-min gap-4 md:grid-cols-3">
-            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
-                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
-            </div>
-            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
-                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
-            </div>
-            <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
-                <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
-            </div>
-        </div>
-        <div class="relative h-full flex-1 overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
-            <x-placeholder-pattern class="absolute inset-0 size-full stroke-gray-900/20 dark:stroke-neutral-100/20" />
+    <div class="mx-auto flex w-full max-w-5xl flex-col gap-8">
+        <flux:heading size="xl" level="1">{{ __('Dashboard') }}</flux:heading>
+
+        <div class="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-zinc-200 px-6 py-20 text-center dark:border-zinc-700">
+            <flux:icon.camera class="size-10 text-zinc-300 dark:text-zinc-600" />
+            <flux:heading size="lg">Seu estúdio está pronto</flux:heading>
+            <flux:text class="max-w-sm">
+                Em breve você vai cadastrar veículos e transformar as fotos do pátio em imagens de estúdio.
+            </flux:text>
         </div>
     </div>
 </x-layouts::app>
