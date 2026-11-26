@@ -19,4 +19,14 @@ return [
 
     'url_ttl_minutes' => 30,
 
+    /*
+    | Size of the studio results and of the scenes they are composed on (4:3,
+    | the ratio used by the main car marketplaces).
+    */
+    'studio_width' => 2400,
+
+    'studio_height' => 1800,
+
+    'background_thumbnail_width' => 480,
+
 ];

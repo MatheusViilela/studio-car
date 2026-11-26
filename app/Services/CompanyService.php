@@ -3,12 +3,14 @@
 namespace App\Services;
 
 use App\Enums\UserRole;
+use App\Models\Background;
 use App\Models\Company;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use RuntimeException;
 
 class CompanyService
@@ -36,12 +38,18 @@ class CompanyService
     }
 
     /**
-     * Update the company's name and brand color, and replace its logo when a new one is given.
+     * Update the company's name, brand color and default scene, and replace its
+     * logo when a new one is given.
      *
-     * @param  array{name: string, brand_color: string|null}  $data
+     * @param  array{name: string, brand_color: string|null, default_background_id: int|null}  $data
      */
     public function updateBranding(Company $company, array $data, ?UploadedFile $logo = null): Company
     {
+        if ($data['default_background_id'] !== null
+            && ! Background::availableTo($company)->whereKey($data['default_background_id'])->exists()) {
+            throw new InvalidArgumentException('The scene is not available to this company.');
+        }
+
         $previousLogo = $company->logo_path;
 
         $company->fill($data);

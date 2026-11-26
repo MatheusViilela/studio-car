@@ -15,6 +15,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(BackgroundSeeder::class);
+
         User::factory()->owner()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',

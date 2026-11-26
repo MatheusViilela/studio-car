@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Settings\Company;
+use App\Models\Background;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -108,4 +109,32 @@ test('pages keep the default accent when the company has no brand color', functi
     $this->actingAs(User::factory()->create())
         ->get(route('dashboard'))
         ->assertSee('<style id="brand-theme"></style>', escape: false);
+});
+
+test('the store default scene comes preselected and can be changed', function () {
+    $owner = User::factory()->owner()->create();
+    $first = Background::factory()->create(['position' => 0]);
+    $dark = Background::factory()->create(['position' => 1]);
+
+    Livewire::actingAs($owner)
+        ->test(Company::class)
+        ->assertSet('form.default_background_id', $first->id)
+        ->set('form.default_background_id', $dark->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($owner->company->refresh()->default_background_id)->toBe($dark->id);
+});
+
+test('a scene of another company cannot be the store default', function () {
+    $owner = User::factory()->owner()->create();
+    $foreign = Background::factory()->forCompany()->create();
+
+    Livewire::actingAs($owner)
+        ->test(Company::class)
+        ->set('form.default_background_id', $foreign->id)
+        ->call('save')
+        ->assertHasErrors(['form.default_background_id' => 'exists']);
+
+    expect($owner->company->refresh()->default_background_id)->toBeNull();
 });

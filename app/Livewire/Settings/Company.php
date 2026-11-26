@@ -3,12 +3,15 @@
 namespace App\Livewire\Settings;
 
 use App\Livewire\Forms\CompanyForm;
+use App\Models\Background;
 use App\Models\Company as CompanyModel;
 use App\Models\User;
+use App\Services\BackgroundService;
 use App\Services\BrandColor;
 use App\Services\CompanyService;
 use App\View\Components\BrandTheme;
 use Flux\Flux;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
@@ -22,11 +25,14 @@ class Company extends Component
 
     public CompanyForm $form;
 
-    public function mount(): void
+    public function mount(BackgroundService $backgroundService): void
     {
-        $this->authorize('update', $this->company());
+        $company = $this->company();
 
-        $this->form->setCompany($this->company());
+        $this->authorize('update', $company);
+
+        $this->form->setCompany($company);
+        $this->form->default_background_id ??= $backgroundService->defaultFor($company)?->id;
     }
 
     public function save(CompanyService $companyService): void
@@ -64,6 +70,15 @@ class Company extends Component
         $color = BrandColor::fromHex($this->form->brand_color);
 
         return ['light' => $color->lightVariables(), 'dark' => $color->darkVariables()];
+    }
+
+    /**
+     * @return Collection<int, Background>
+     */
+    #[Computed]
+    public function backgrounds(): Collection
+    {
+        return Background::availableTo($this->company())->get();
     }
 
     #[Computed]

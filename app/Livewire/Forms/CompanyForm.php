@@ -5,6 +5,9 @@ namespace App\Livewire\Forms;
 use App\Models\Company;
 use App\Services\BrandColor;
 use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Form;
 
@@ -16,6 +19,9 @@ class CompanyForm extends Form
     public string $brand_color = '';
 
     public ?TemporaryUploadedFile $logo = null;
+
+    /** Scene preselected when the store's photos are processed. */
+    public ?int $default_background_id = null;
 
     /**
      * @return array<string, mixed>
@@ -34,6 +40,13 @@ class CompanyForm extends Form
                 },
             ],
             'logo' => ['nullable', 'image', 'mimes:png,webp', 'max:2048', 'dimensions:min_width=200'],
+            'default_background_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('backgrounds', 'id')->where(fn (Builder $query) => $query->where(
+                    fn (Builder $query) => $query->whereNull('company_id')->orWhere('company_id', Auth::user()?->company_id),
+                )),
+            ],
         ];
     }
 
@@ -59,6 +72,7 @@ class CompanyForm extends Form
             'name' => 'nome da concessionária',
             'brand_color' => 'cor da marca',
             'logo' => 'logo',
+            'default_background_id' => 'cenário padrão',
         ];
     }
 
@@ -66,10 +80,11 @@ class CompanyForm extends Form
     {
         $this->name = $company->name;
         $this->brand_color = $company->brand_color ?? '';
+        $this->default_background_id = $company->default_background_id;
     }
 
     /**
-     * @return array{name: string, brand_color: string|null}
+     * @return array{name: string, brand_color: string|null, default_background_id: int|null}
      */
     public function toBrandingData(): array
     {
@@ -78,6 +93,7 @@ class CompanyForm extends Form
         return [
             'name' => trim($this->name),
             'brand_color' => $this->brand_color === '' ? null : strtolower($this->brand_color),
+            'default_background_id' => $this->default_background_id,
         ];
     }
 }
