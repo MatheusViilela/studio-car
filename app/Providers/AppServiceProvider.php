@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\ImageProcessing\Contracts\Segmenter;
+use App\Services\ImageProcessing\Providers\FakeSegmenter;
+use App\Services\ImageProcessing\Providers\PhotoroomSegmenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +18,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(Segmenter::class, fn (): Segmenter => filled(config('services.photoroom.key'))
+            ? new PhotoroomSegmenter(
+                apiKey: config('services.photoroom.key'),
+                size: config('services.photoroom.size'),
+                costCents: config('services.photoroom.cost_cents'),
+            )
+            : new FakeSegmenter);
     }
 
     /**

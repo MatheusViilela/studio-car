@@ -28,6 +28,17 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    /*
+    | Background remover used to find the vehicle in each photo. Without a key
+    | the app uses a fake segmenter, so development and tests spend nothing.
+    | Sandbox keys ("sandbox_...") are free and watermarked.
+    */
+    'photoroom' => [
+        'key' => env('PHOTOROOM_API_KEY'),
+        'size' => env('PHOTOROOM_SIZE', 'full'),
+        'cost_cents' => (int) env('PHOTOROOM_COST_CENTS', 0),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

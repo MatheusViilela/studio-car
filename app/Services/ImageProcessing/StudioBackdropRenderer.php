@@ -47,7 +47,8 @@ class StudioBackdropRenderer
 
         $image->setImageFormat('jpeg');
         $image->setImageCompressionQuality(92);
-        $image->setColorspace(Imagick::COLORSPACE_SRGB);
+        $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $image->setImageType(Imagick::IMGTYPE_TRUECOLOR);
 
         $binary = $image->getImageBlob();
         $image->clear();

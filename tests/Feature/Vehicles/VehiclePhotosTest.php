@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\VehicleStatus;
 use App\Livewire\Vehicles\VehiclePhotos;
+use App\Models\Background;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -99,4 +102,63 @@ test('prepared photos are shown and unprepared ones keep polling', function () {
         ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
         ->assertSee('wire:poll.3s', escape: false)
         ->assertSee('Capa');
+});
+
+test('photos go to the studio with the chosen scene', function () {
+    Bus::fake();
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    VehiclePhoto::factory()->prepared()->for($vehicle)->create();
+    Background::factory()->create(['position' => 0]);
+    $dark = Background::factory()->create(['position' => 1]);
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->set('backgroundId', $dark->id)
+        ->call('process')
+        ->assertHasNoErrors();
+
+    expect($vehicle->refresh()->status)->toBe(VehicleStatus::Processing)
+        ->and($vehicle->photos()->first()->background_id)->toBe($dark->id);
+    Bus::assertBatchCount(1);
+});
+
+test('the store default scene comes preselected for processing', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    Background::factory()->create(['position' => 0]);
+    $chosen = Background::factory()->create(['position' => 1]);
+    $user->company->update(['default_background_id' => $chosen->id]);
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->assertSet('backgroundId', $chosen->id);
+});
+
+test('a scene of another company cannot be used for processing', function () {
+    Bus::fake();
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    VehiclePhoto::factory()->prepared()->for($vehicle)->create();
+    $foreign = Background::factory()->forCompany()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->set('backgroundId', $foreign->id)
+        ->call('process')
+        ->assertHasErrors('backgroundId');
+
+    Bus::assertNothingBatched();
+});
+
+test('the page is told when the studio photos are ready', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $vehicle->forceFill(['status' => VehicleStatus::Processing])->save();
+
+    $component = Livewire::actingAs($user)->test(VehiclePhotos::class, ['vehicle' => $vehicle]);
+
+    $vehicle->forceFill(['status' => VehicleStatus::Ready])->save();
+
+    $component->call('checkProgress')->assertDispatched('vehicle-status-changed');
 });

@@ -2,13 +2,30 @@
     class="flex flex-col gap-4"
     x-data="photoUploader('uploads')"
     x-on:photos-stored.window="stored += $event.detail.count"
-    @if ($this->isPreparing) wire:poll.3s @endif
+    @if ($this->isPreparing || $this->isProcessing) wire:poll.3s="checkProgress" @endif
 >
-    <div class="flex items-baseline justify-between gap-4">
-        <flux:heading size="lg">Fotos</flux:heading>
-        @if ($this->photos->isNotEmpty())
-            <flux:text class="text-sm tabular-nums">{{ $this->photos->count() }} de {{ config('media.max_photos_per_vehicle') }}</flux:text>
-        @endif
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div class="flex items-baseline gap-3">
+            <flux:heading size="lg">Fotos</flux:heading>
+            @if ($this->photos->isNotEmpty())
+                <flux:text class="text-sm tabular-nums">{{ $this->photos->count() }} de {{ config('media.max_photos_per_vehicle') }}</flux:text>
+            @endif
+        </div>
+
+        @can('update', $vehicle)
+            @if ($this->isProcessing)
+                <flux:text class="flex items-center gap-2 text-sm">
+                    <flux:icon.loading variant="mini" />
+                    Levando as fotos para o estúdio…
+                </flux:text>
+            @elseif ($this->processableCount > 0 && $this->backgrounds->isNotEmpty())
+                <flux:modal.trigger name="process-photos">
+                    <flux:button variant="primary" icon="sparkles" class="max-sm:w-full">
+                        {{ $this->photos->contains(fn ($photo) => $photo->isProcessed()) ? 'Processar novamente' : 'Processar fotos' }}
+                    </flux:button>
+                </flux:modal.trigger>
+            @endif
+        @endcan
     </div>
 
     @can('update', $vehicle)
@@ -62,11 +79,22 @@
                     wire:sort:item="{{ $photo->id }}"
                     class="group relative aspect-[4/3] overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800"
                 >
-                    @if ($photo->status === \App\Enums\PhotoStatus::Failed)
+                    @if ($photo->status === \App\Enums\PhotoStatus::Failed && ! $photo->isPrepared())
                         <div class="flex size-full flex-col items-center justify-center gap-2 p-3 text-center">
                             <flux:icon.exclamation-triangle class="size-6 text-red-500" />
                             <flux:text class="text-xs">{{ $photo->error_message }}</flux:text>
                         </div>
+                    @elseif ($photo->status === \App\Enums\PhotoStatus::Failed)
+                        <img src="{{ $photo->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover opacity-40" />
+                        <div class="absolute inset-x-0 bottom-0 flex items-start gap-1.5 bg-white/90 p-2 dark:bg-zinc-900/90">
+                            <flux:icon.exclamation-triangle variant="micro" class="mt-0.5 shrink-0 text-red-500" />
+                            <span class="text-xs text-zinc-700 dark:text-zinc-200">{{ $photo->error_message }}</span>
+                        </div>
+                    @elseif ($photo->status === \App\Enums\PhotoStatus::Processing)
+                        <img src="{{ $photo->thumbnailUrl() }}" alt="" class="size-full object-cover opacity-60 blur-[2px]" />
+                        <flux:skeleton animate="shimmer" class="absolute inset-0 size-full rounded-none bg-transparent!" />
+                    @elseif ($photo->isProcessed())
+                        <img src="{{ $photo->processedThumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-700 starting:opacity-0 starting:scale-[1.02]" />
                     @elseif ($photo->isPrepared())
                         <img src="{{ $photo->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-500 starting:opacity-0" />
                     @else
@@ -94,6 +122,27 @@
     </div>
 
     @can('update', $vehicle)
+        <flux:modal name="process-photos" class="w-full md:w-[34rem]">
+            <div class="flex flex-col gap-6">
+                <div>
+                    <flux:heading size="lg">Processar fotos</flux:heading>
+                    <flux:text class="mt-2">
+                        {{ $this->processableCount === 1 ? 'A foto vai' : $this->processableCount.' fotos vão' }} para o estúdio escolhido. O carro continua exatamente como na foto original.
+                    </flux:text>
+                </div>
+
+                <x-backgrounds.picker :backgrounds="$this->backgrounds" wire:model="backgroundId" />
+                <flux:error name="backgroundId" />
+
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close>
+                        <flux:button variant="ghost">Cancelar</flux:button>
+                    </flux:modal.close>
+                    <flux:button variant="primary" icon="sparkles" wire:click="process" data-test="process-photos-button">Processar</flux:button>
+                </div>
+            </div>
+        </flux:modal>
+
         @if ($this->photos->count() > 1)
             <flux:text class="text-sm">Arraste as fotos para mudar a ordem. A primeira é a capa do anúncio.</flux:text>
         @endif

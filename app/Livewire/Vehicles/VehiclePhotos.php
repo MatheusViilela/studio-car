@@ -3,9 +3,15 @@
 namespace App\Livewire\Vehicles;
 
 use App\Enums\PhotoStatus;
+use App\Enums\VehicleStatus;
+use App\Exceptions\PlanLimitReached;
+use App\Models\Background;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
+use App\Services\BackgroundService;
 use App\Services\VehiclePhotoService;
+use App\Services\VehicleProcessingService;
+use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -15,6 +21,7 @@ use Livewire\WithFileUploads;
 
 /**
  * @property-read Collection<int, VehiclePhoto> $photos
+ * @property-read bool $isProcessing
  */
 class VehiclePhotos extends Component
 {
@@ -27,11 +34,19 @@ class VehiclePhotos extends Component
      */
     public array $uploads = [];
 
-    public function mount(Vehicle $vehicle): void
+    /** Scene chosen in the "process photos" modal. */
+    public ?int $backgroundId = null;
+
+    /** Whether the vehicle was in the studio at the last check, to notice when it finishes. */
+    public bool $wasProcessing = false;
+
+    public function mount(Vehicle $vehicle, BackgroundService $backgroundService): void
     {
         $this->authorize('view', $vehicle);
 
         $this->vehicle = $vehicle;
+        $this->backgroundId = $backgroundService->defaultFor($vehicle->company)?->id;
+        $this->wasProcessing = $this->isProcessing;
     }
 
     /**
@@ -52,6 +67,76 @@ class VehiclePhotos extends Component
         return $this->photos->contains(
             fn (VehiclePhoto $photo): bool => ! $photo->isPrepared() && $photo->status !== PhotoStatus::Failed,
         );
+    }
+
+    #[Computed]
+    public function isProcessing(): bool
+    {
+        return $this->vehicle->status === VehicleStatus::Processing;
+    }
+
+    /**
+     * @return Collection<int, Background>
+     */
+    #[Computed]
+    public function backgrounds(): Collection
+    {
+        return Background::availableTo($this->vehicle->company)->get();
+    }
+
+    #[Computed]
+    public function processableCount(): int
+    {
+        return $this->photos->filter(fn (VehiclePhoto $photo): bool => $photo->isPrepared())->count();
+    }
+
+    public function process(VehicleProcessingService $vehicleProcessingService): void
+    {
+        $this->authorize('update', $this->vehicle);
+
+        $background = Background::find($this->backgroundId);
+
+        if ($background === null) {
+            throw ValidationException::withMessages(['backgroundId' => 'Escolha um cenário.']);
+        }
+
+        $this->authorize('view', $background);
+
+        try {
+            $count = $vehicleProcessingService->start($this->vehicle, $background);
+        } catch (PlanLimitReached $exception) {
+            Flux::toast(variant: 'danger', text: $exception->getMessage());
+
+            return;
+        }
+
+        $this->vehicle->refresh();
+        unset($this->photos, $this->isProcessing);
+        $this->wasProcessing = true;
+
+        Flux::modal('process-photos')->close();
+        Flux::toast(text: $count === 1
+            ? 'Processando 1 foto. Pode continuar usando o sistema.'
+            : "Processando {$count} fotos. Pode continuar usando o sistema.");
+    }
+
+    /**
+     * Polled while photos are being prepared or processed.
+     */
+    public function checkProgress(): void
+    {
+        if ($this->wasProcessing && ! $this->isProcessing) {
+            $failed = $this->photos->where('status', PhotoStatus::Failed)->count();
+
+            Flux::toast(
+                variant: $failed === 0 ? 'success' : 'warning',
+                text: $failed === 0 ? 'Fotos de estúdio prontas.' : "Fotos prontas, mas {$failed} não puderam ser processadas.",
+            );
+
+            $this->dispatch('vehicle-status-changed');
+        }
+
+        $this->wasProcessing = $this->isProcessing;
     }
 
     public function updatedUploads(VehiclePhotoService $vehiclePhotoService): void

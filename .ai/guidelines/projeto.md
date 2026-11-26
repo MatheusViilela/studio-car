@@ -62,7 +62,7 @@ app/
 - `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`). Tem `logo_path` (aplicado nas fotos processadas) e `brand_color` (hex, opcional). A cor da marca substitui a cor de destaque da interface após o login; as variações legíveis para texto e modo escuro são derivadas em `App\Services\BrandColor`. Só owner e admin editam (Configurações → Empresa).
 - `users`: pertencem a uma company. Papéis (`owner`, `admin`, `member`) via spatie/laravel-permission, sem teams (cada usuário pertence a uma única empresa). Os nomes dos papéis vêm do enum `App\Enums\UserRole`; use sempre o enum (`$user->hasRole(UserRole::Owner)`), nunca a string solta. Permissions ainda não são usadas.
 - `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`).
-- `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `source_path` (arquivo exatamente como enviado, pode ser HEIC; nunca alterado nem apagado), `original_path` (JPEG na orientação correta, gerado do source; entrada do pipeline e imagem "antes"), `thumbnail_path`, `processed_path`, `width`, `height`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`. Disco definido em `config/media.php` (`MEDIA_DISK`).
+- `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `source_path` (arquivo exatamente como enviado, pode ser HEIC; nunca alterado nem apagado), `original_path` (JPEG na orientação correta, gerado do source; entrada do pipeline e imagem "antes"), `thumbnail_path`, `mask_path` (máscara do veículo, reaproveitada ao reprocessar para não pagar outro recorte), `processed_path`, `processed_thumbnail_path`, `transform` (escala e deslocamento usados para pôr o original no cenário; alinha o slider de antes e depois), `width`, `height`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`. Disco definido em `config/media.php` (`MEDIA_DISK`).
 - `backgrounds`: cenários. `company_id` nulo = cenário global da plataforma, visível para todas as empresas (o model tem scope próprio em vez do `BelongsToCompany`). `floor_line` é a altura (0 a 1) onde os pneus tocam o chão. Os globais são estúdios desenhados pelo `StudioBackdropRenderer` (Imagick, sem IA) e criados pelo `BackgroundSeeder`, que pode rodar de novo sem duplicar. A empresa escolhe o padrão em `companies.default_background_id`; sem escolha, vale o primeiro disponível (`BackgroundService::defaultFor`).
 - `subscriptions` / `subscription_items`: tabelas do Cashier com `company_id` no lugar de `user_id`.
 
@@ -89,7 +89,8 @@ Ordem fixa dentro do `ImagePipeline`:
 Regras:
 
 - Processamento sempre em Job na fila, nunca na requisição.
-- Um Job por foto, agrupados em `Bus::batch()` por veículo. O callback `then()` marca o veículo como `ready`.
+- Um Job por foto, agrupados em `Bus::batch()` por veículo, com `allowFailures()`. O callback `finally()` marca o veículo como `ready` mesmo que alguma foto falhe (a foto com falha mostra o motivo e pode ser reprocessada).
+- O recorte (`Segmenter`) devolve só a máscara. Sem `PHOTOROOM_API_KEY`, o bind usa o `FakeSegmenter`. Com chave sandbox (`sandbox_...`), o `PhotoroomSegmenter` remove a marca d'água da máscara e registra custo zero.
 - Jobs com `tries`, `backoff` e `failed()` gravando `status = failed` e `error_message`.
 - Registrar `provider` e `cost_cents` em cada foto processada.
 - O original nunca é sobrescrito nem apagado.

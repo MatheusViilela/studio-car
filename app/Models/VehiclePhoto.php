@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\Storage;
  * - source_path: the file exactly as uploaded (may be HEIC). Never changed or deleted.
  * - original_path: the source as an upright JPEG; input of the pipeline and the "before" image.
  * - thumbnail_path: small JPEG for grids.
- * - processed_path: the studio result.
+ * - mask_path: grayscale PNG of the vehicle, reused when the photo is processed again.
+ * - processed_path / processed_thumbnail_path: the studio result.
+ *
+ * transform says how the original was placed on the scene (scale, then offset
+ * x/y on a width x height canvas), so the "before" image can be lined up with it.
  *
  * @property int $id
  * @property int $vehicle_id
@@ -25,7 +29,10 @@ use Illuminate\Support\Facades\Storage;
  * @property string $source_path
  * @property string|null $original_path
  * @property string|null $thumbnail_path
+ * @property string|null $mask_path
  * @property string|null $processed_path
+ * @property string|null $processed_thumbnail_path
+ * @property array{scale: float, x: int, y: int, width: int, height: int}|null $transform
  * @property int|null $width
  * @property int|null $height
  * @property PhotoStatus $status
@@ -65,6 +72,7 @@ class VehiclePhoto extends Model
             'position' => 'integer',
             'cost_cents' => 'integer',
             'processed_at' => 'datetime',
+            'transform' => 'array',
         ];
     }
 
@@ -92,6 +100,21 @@ class VehiclePhoto extends Model
     public function originalUrl(): ?string
     {
         return $this->temporaryUrl($this->original_path);
+    }
+
+    public function isProcessed(): bool
+    {
+        return $this->status === PhotoStatus::Done && $this->processed_thumbnail_path !== null;
+    }
+
+    public function processedUrl(): ?string
+    {
+        return $this->temporaryUrl($this->processed_path);
+    }
+
+    public function processedThumbnailUrl(): ?string
+    {
+        return $this->temporaryUrl($this->processed_thumbnail_path);
     }
 
     private function temporaryUrl(?string $path): ?string
