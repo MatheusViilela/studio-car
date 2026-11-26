@@ -35,6 +35,7 @@ class VehicleIndex extends Component
     public function vehicles(): LengthAwarePaginator
     {
         return Vehicle::query()
+            ->with('coverPhoto')
             ->when(trim($this->search) !== '', fn ($query) => $query->search(trim($this->search)))
             ->latest()
             ->paginate(12);

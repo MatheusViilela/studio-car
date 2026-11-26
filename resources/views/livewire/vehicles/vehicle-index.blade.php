@@ -37,8 +37,12 @@
                         wire:navigate
                         class="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition hover:border-zinc-300 hover:shadow-sm dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600"
                     >
-                        <div class="flex aspect-[4/3] items-center justify-center bg-zinc-100 dark:bg-zinc-800">
-                            <flux:icon.car class="size-10 text-zinc-300 dark:text-zinc-600" />
+                        <div class="flex aspect-[4/3] items-center justify-center overflow-hidden bg-zinc-100 dark:bg-zinc-800">
+                            @if ($vehicle->coverPhoto?->isPrepared())
+                                <img src="{{ $vehicle->coverPhoto->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+                            @else
+                                <flux:icon.car class="size-10 text-zinc-300 dark:text-zinc-600" />
+                            @endif
                         </div>
 
                         <div class="flex flex-col gap-1 p-4">

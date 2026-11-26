@@ -10,9 +10,12 @@ use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Number;
 
@@ -37,6 +40,8 @@ use Illuminate\Support\Number;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $creator
+ * @property-read Collection<int, VehiclePhoto> $photos
+ * @property-read VehiclePhoto|null $coverPhoto
  */
 #[Fillable([
     'plate', 'brand', 'model', 'version', 'manufacture_year', 'model_year', 'color',
@@ -96,6 +101,24 @@ class Vehicle extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     * @return HasMany<VehiclePhoto, $this>
+     */
+    public function photos(): HasMany
+    {
+        return $this->hasMany(VehiclePhoto::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * The first photo in the gallery order, shown on vehicle cards.
+     *
+     * @return HasOne<VehiclePhoto, $this>
+     */
+    public function coverPhoto(): HasOne
+    {
+        return $this->hasOne(VehiclePhoto::class)->ofMany(['position' => 'min', 'id' => 'min']);
     }
 
     /**

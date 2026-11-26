@@ -19,12 +19,7 @@
         </div>
     </div>
 
-    <section class="flex flex-col gap-4">
-        <flux:heading size="lg">Fotos</flux:heading>
-        <x-empty-state icon="photo" heading="Nenhuma foto ainda">
-            As fotos deste veículo vão aparecer aqui, prontas para o anúncio.
-        </x-empty-state>
-    </section>
+    <livewire:vehicles.vehicle-photos :vehicle="$vehicle" />
 
     <section class="flex flex-col gap-4">
         <flux:heading size="lg">Dados do veículo</flux:heading>
