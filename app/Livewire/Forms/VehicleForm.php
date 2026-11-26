@@ -49,9 +49,9 @@ class VehicleForm extends Form
         $maxYear = now()->year + 1;
 
         return [
-            'plate' => ['nullable', 'string', 'regex:'.self::PLATE_PATTERN],
-            'brand' => ['nullable', 'required_without:plate', 'string', 'max:60'],
-            'model' => ['nullable', 'required_without:plate', 'string', 'max:60'],
+            'plate' => ['nullable', 'required_without_all:brand,model', 'string', 'regex:'.self::PLATE_PATTERN],
+            'brand' => ['nullable', Rule::requiredIf(fn (): bool => $this->isBlank($this->plate) && ! $this->isBlank($this->model)), 'string', 'max:60'],
+            'model' => ['nullable', Rule::requiredIf(fn (): bool => $this->isBlank($this->plate) && ! $this->isBlank($this->brand)), 'string', 'max:60'],
             'version' => ['nullable', 'string', 'max:100'],
             'manufacture_year' => ['nullable', 'integer', 'between:1950,'.$maxYear],
             'model_year' => ['nullable', 'integer', 'between:1950,'.$maxYear],
@@ -71,8 +71,9 @@ class VehicleForm extends Form
     protected function messages(): array
     {
         return [
-            'brand.required_without' => 'Informe a placa ou a marca e o modelo.',
-            'model.required_without' => 'Informe a placa ou a marca e o modelo.',
+            'plate.required_without_all' => 'Informe a placa ou a marca e o modelo.',
+            'brand.required' => 'Informe também a marca, ou só a placa.',
+            'model.required' => 'Informe também o modelo, ou só a placa.',
             'plate.regex' => 'Informe uma placa válida, como ABC-1234 ou ABC1D23.',
             'mileage.regex' => 'Informe a quilometragem só com números.',
             'price.regex' => 'Informe um preço válido, como 85.900,00.',
@@ -142,6 +143,11 @@ class VehicleForm extends Form
             'price_cents' => $this->priceToCents($this->price),
             'notes' => $this->blankToNull($this->notes),
         ];
+    }
+
+    private function isBlank(string $value): bool
+    {
+        return trim($value) === '';
     }
 
     private function blankToNull(string $value): ?string

@@ -6,7 +6,7 @@
             <flux:text>Preencha a placa ou a marca e o modelo. O resto pode ficar para depois.</flux:text>
         </div>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid items-start gap-5 sm:grid-cols-2">
             <flux:input
                 wire:model="form.plate"
                 label="Placa"
@@ -24,7 +24,7 @@
     <section class="flex flex-col gap-5">
         <flux:heading size="lg">Detalhes</flux:heading>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid items-start gap-5 sm:grid-cols-2">
             <flux:input wire:model="form.manufacture_year" label="Ano de fabricação" type="number" inputmode="numeric" placeholder="2023" />
             <flux:input wire:model="form.model_year" label="Ano do modelo" type="number" inputmode="numeric" placeholder="2024" />
             <flux:input wire:model="form.color" label="Cor" placeholder="Branco" />
@@ -63,7 +63,7 @@
     <section class="flex flex-col gap-5">
         <flux:heading size="lg">Venda</flux:heading>
 
-        <div class="grid gap-5 sm:grid-cols-2">
+        <div class="grid items-start gap-5 sm:grid-cols-2">
             <flux:input
                 wire:model="form.price"
                 label="Preço"

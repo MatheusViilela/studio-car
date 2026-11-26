@@ -46,15 +46,32 @@ test('vehicle can be created with brand and model but no plate', function () {
     expect(Vehicle::sole()->displayName())->toBe('Volkswagen Polo');
 });
 
-test('vehicle requires the plate or the brand and model', function () {
+test('an empty vehicle shows a single error on the plate', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(CreateVehicle::class)
+        ->call('save')
+        ->assertHasErrors(['form.plate' => 'Informe a placa ou a marca e o modelo.'])
+        ->assertHasNoErrors(['form.brand', 'form.model']);
+
+    expect(Vehicle::count())->toBe(0);
+});
+
+test('brand without plate also requires the model', function () {
     Livewire::actingAs(User::factory()->create())
         ->test(CreateVehicle::class)
         ->set('form.brand', 'Volkswagen')
         ->call('save')
-        ->assertHasErrors(['form.model' => 'Informe a placa ou a marca e o modelo.'])
-        ->assertHasNoErrors('form.brand');
+        ->assertHasErrors(['form.model' => 'Informe também o modelo, ou só a placa.'])
+        ->assertHasNoErrors(['form.plate', 'form.brand']);
+});
 
-    expect(Vehicle::count())->toBe(0);
+test('model without plate also requires the brand', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(CreateVehicle::class)
+        ->set('form.model', 'Polo')
+        ->call('save')
+        ->assertHasErrors(['form.brand' => 'Informe também a marca, ou só a placa.'])
+        ->assertHasNoErrors(['form.plate', 'form.model']);
 });
 
 test('plate must be in the old or the Mercosul format', function (string $plate) {
