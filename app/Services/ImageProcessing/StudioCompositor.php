@@ -29,7 +29,7 @@ class StudioCompositor
     /** A mask covering less than this share of the photo means no vehicle was found. */
     private const MIN_COVERAGE = 0.02;
 
-    /** How close to a photo border (as a fraction) counts as cut by that border. */
+    /** How close to the bottom of the photo (as a fraction) counts as cut by it. */
     private const EDGE_TOLERANCE = 0.01;
 
     /**
@@ -58,18 +58,9 @@ class StudioCompositor
         $x = ($sceneWidth - $box['width'] * $scale) / 2 - $box['x'] * $scale;
         $y = $sceneHeight * $floorLine - ($box['y'] + $box['height']) * $scale;
 
-        // A vehicle cut by the photo border keeps that side against the scene border.
-        $tolerance = self::EDGE_TOLERANCE;
-        $touchesLeft = $box['x'] <= $photoWidth * $tolerance;
-        $touchesRight = $photoWidth * (1 - $tolerance) <= $box['x'] + $box['width'];
-
-        if ($touchesLeft && ! $touchesRight) {
-            $x = -$box['x'] * $scale;
-        } elseif ($touchesRight && ! $touchesLeft) {
-            $x = $sceneWidth - ($box['x'] + $box['width']) * $scale;
-        }
-
-        if ($photoHeight * (1 - $tolerance) <= $box['y'] + $box['height']) {
+        // A vehicle cut at the bottom of the photo has no tires to stand on the
+        // floor line, so its cut edge goes down to the bottom of the scene.
+        if ($photoHeight * (1 - self::EDGE_TOLERANCE) <= $box['y'] + $box['height']) {
             $y = $sceneHeight - ($box['y'] + $box['height']) * $scale;
         }
 

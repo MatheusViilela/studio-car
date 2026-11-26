@@ -66,7 +66,7 @@ test('the vehicle is centered with its tires on the scene floor line', function 
         ->and($x + 100 * $scale + 200 * $scale / 2)->toEqualWithDelta(120, 1);
 });
 
-test('a vehicle cut by the left border of the photo stays against the left border of the scene', function () {
+test('a vehicle touching a side border of the photo is still centered on the scene', function () {
     $result = app(StudioCompositor::class)->compose(
         readImage(solidImage(400, 300)),
         rectangleMask(400, 300, 0, 100, 199, 199),
@@ -74,7 +74,9 @@ test('a vehicle cut by the left border of the photo stays against the left borde
         floorLine: 0.84,
     );
 
-    expect($result['transform']['x'])->toBe(0);
+    ['scale' => $scale, 'x' => $x] = $result['transform'];
+
+    expect($x + 200 * $scale / 2)->toEqualWithDelta(120, 1);
 });
 
 test('a photo where no vehicle was found is refused', function () {
