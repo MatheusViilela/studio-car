@@ -3,7 +3,9 @@
 namespace App\Providers;
 
 use App\Services\ImageProcessing\Contracts\Segmenter;
+use App\Services\ImageProcessing\Contracts\ShadowGenerator;
 use App\Services\ImageProcessing\Providers\FakeSegmenter;
+use App\Services\ImageProcessing\Providers\ImagickShadowGenerator;
 use App\Services\ImageProcessing\Providers\PhotoroomSegmenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -25,6 +27,9 @@ class AppServiceProvider extends ServiceProvider
                 costCents: config('services.photoroom.cost_cents'),
             )
             : new FakeSegmenter);
+
+        // Calculated with Imagick, so it costs nothing and runs everywhere.
+        $this->app->bind(ShadowGenerator::class, ImagickShadowGenerator::class);
     }
 
     /**

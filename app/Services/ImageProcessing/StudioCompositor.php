@@ -3,16 +3,20 @@
 namespace App\Services\ImageProcessing;
 
 use App\Exceptions\VehicleNotFoundInPhoto;
+use App\Services\ImageProcessing\Contracts\ShadowGenerator;
 use Imagick;
 use ImagickPixel;
 
 /**
  * Places the vehicle on the scene: scales it to a consistent size, stands its
- * tires on the scene's floor line and pastes the original pixels through the
- * mask. Nothing here invents or repaints vehicle pixels.
+ * tires on the scene's floor line, lets the shadow generator draw on the floor
+ * and pastes the original pixels through the mask as the last layer. Nothing
+ * here invents or repaints vehicle pixels.
  */
 class StudioCompositor
 {
+    public function __construct(private ShadowGenerator $shadows) {}
+
     /** Widest the vehicle may get, as a fraction of the scene width. */
     private const MAX_WIDTH = 0.86;
 
@@ -85,11 +89,26 @@ class StudioCompositor
             1,
         );
 
+        // Only the vehicle itself, so the shadows know where its outline ends.
+        $left = (int) floor($box['x'] * $scale);
+        $top = (int) floor($box['y'] * $scale);
+        $cutout->cropImage(
+            max(1, min($cutout->getImageWidth() - $left, (int) ceil($box['width'] * $scale) + 1)),
+            max(1, min($cutout->getImageHeight() - $top, (int) ceil($box['height'] * $scale) + 1)),
+            $left,
+            $top,
+        );
+        $cutout->setImagePage(0, 0, 0, 0);
+
         // Grayscale scenes would turn the vehicle gray too.
         $image = clone $background;
         $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
         $image->setImageType(Imagick::IMGTYPE_TRUECOLOR);
-        $image->compositeImage($cutout, Imagick::COMPOSITE_OVER, $transform['x'], $transform['y']);
+
+        $this->shadows->apply($image, $cutout, $transform['x'] + $left, $transform['y'] + $top);
+
+        // The original vehicle pixels always go on top of everything else.
+        $image->compositeImage($cutout, Imagick::COMPOSITE_OVER, $transform['x'] + $left, $transform['y'] + $top);
 
         $cutout->clear();
         $mask->clear();

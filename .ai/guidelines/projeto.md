@@ -90,6 +90,8 @@ Regras:
 
 - Processamento sempre em Job na fila, nunca na requisição.
 - Um Job por foto, agrupados em `Bus::batch()` por veículo, com `allowFailures()`. O callback `finally()` marca o veículo como `ready` mesmo que alguma foto falhe (a foto com falha mostra o motivo e pode ser reprocessada).
+- Sombra e reflexo ficam atrás do `ShadowGenerator`, que só desenha no cenário, antes de o carro ser colado. Hoje o bind usa o `ImagickShadowGenerator` (calculado, sem IA nem custo); o `FakeShadowGenerator` não desenha nada. Um teste garante que nenhum pixel opaco do carro muda com a sombra.
+- O logo da empresa (`LogoStamper`) vai no canto superior direito de toda foto processada, quando a empresa tem logo.
 - O recorte (`Segmenter`) devolve só a máscara. Sem `PHOTOROOM_API_KEY`, o bind usa o `FakeSegmenter`. Com chave sandbox (`sandbox_...`), o `PhotoroomSegmenter` remove a marca d'água da máscara e registra custo zero.
 - Jobs com `tries`, `backoff` e `failed()` gravando `status = failed` e `error_message`.
 - Registrar `provider` e `cost_cents` em cada foto processada.

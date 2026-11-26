@@ -1,6 +1,9 @@
 <?php
 
 use App\Exceptions\VehicleNotFoundInPhoto;
+use App\Services\ImageProcessing\Contracts\ShadowGenerator;
+use App\Services\ImageProcessing\Providers\FakeShadowGenerator;
+use App\Services\ImageProcessing\Providers\ImagickShadowGenerator;
 use App\Services\ImageProcessing\StudioCompositor;
 
 /**
@@ -95,4 +98,45 @@ test('the vehicle keeps its colors on a grayscale scene', function () {
     );
 
     expect(rgbAt($result['image'], 120, 120))->toBe([200, 30, 40]);
+});
+
+test('shadows and reflection never change a single vehicle pixel', function () {
+    // A noisy original, so any blending over the vehicle would show.
+    $original = new Imagick;
+    $original->newPseudoImage(400, 300, 'plasma:fractal');
+    $original->setImageFormat('png');
+
+    $compose = fn (ShadowGenerator $shadows) => (new StudioCompositor($shadows))->compose(
+        clone $original,
+        rectangleMask(400, 300, 100, 100, 299, 199),
+        readImage(solidImage(240, 180, 'rgb(230,230,230)')),
+        floorLine: 0.84,
+    );
+
+    $withShadows = $compose(new ImagickShadowGenerator);
+    $withoutShadows = $compose(new FakeShadowGenerator);
+
+    // Everything but the 3 px soft edge left by resizing, where the vehicle is partly transparent.
+    ['scale' => $scale, 'x' => $x, 'y' => $y] = $withShadows['transform'];
+    $left = (int) ceil($x + 100 * $scale) + 3;
+    $top = (int) ceil($y + 100 * $scale) + 3;
+    $width = (int) floor($x + 300 * $scale) - 3 - $left;
+    $height = (int) floor($y + 200 * $scale) - 3 - $top;
+    $inside = fn (Imagick $image) => $image->exportImagePixels($left, $top, $width, $height, 'RGB', Imagick::PIXEL_CHAR);
+
+    expect($inside($withShadows['image']))->toBe($inside($withoutShadows['image']));
+});
+
+test('the vehicle gets a shadow on the floor right below it', function () {
+    $result = (new StudioCompositor(new ImagickShadowGenerator))->compose(
+        readImage(solidImage(400, 300, 'rgb(200,30,40)', 'png')),
+        rectangleMask(400, 300, 100, 100, 299, 199),
+        readImage(solidImage(240, 180, 'rgb(230,230,230)')),
+        floorLine: 0.84,
+    );
+
+    $floorBelowVehicle = rgbAt($result['image'], 120, (int) round(180 * 0.84) + 2);
+
+    expect($floorBelowVehicle[0])->toBeLessThan(220)
+        ->and(rgbAt($result['image'], 5, 5))->toBe([230, 230, 230]);
 });

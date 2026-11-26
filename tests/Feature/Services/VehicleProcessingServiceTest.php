@@ -115,6 +115,23 @@ test('a processed photo keeps its original and gets the studio image, mask and p
     $disk->assertExists([$originalPath, $photo->mask_path, $photo->processed_thumbnail_path]);
 });
 
+test('the company logo is stamped on the studio image', function () {
+    [$photo] = photoReadyForStudio();
+    $disk = Storage::disk(config('media.disk'));
+    $logoPath = "companies/{$photo->company_id}/branding/logo.png";
+    $disk->put($logoPath, solidImage(200, 100, 'rgb(0,90,200)', 'png'));
+    $photo->company->forceFill(['logo_path' => $logoPath])->save();
+
+    app(VehicleProcessingService::class)->processPhoto($photo);
+
+    $studio = new Imagick;
+    $studio->readImageBlob((string) $disk->get((string) $photo->refresh()->processed_path));
+    $topRight = $studio->getImagePixelColor(240 - 15, 15)->getColor();
+
+    expect($topRight['b'])->toBeGreaterThan(170)
+        ->and($topRight['r'])->toBeLessThan(40);
+});
+
 test('processing a photo again reuses its mask instead of paying for a new one', function () {
     [$photo] = photoReadyForStudio();
     app(VehicleProcessingService::class)->processPhoto($photo);

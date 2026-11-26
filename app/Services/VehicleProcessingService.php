@@ -101,6 +101,7 @@ class VehicleProcessingService
             mask: $photo->mask_path !== null && $disk->exists($photo->mask_path) ? $disk->get($photo->mask_path) : null,
             background: (string) $disk->get($background->image_path),
             floorLine: $background->floor_line,
+            logo: $this->logo($photo),
         );
 
         $maskPath = $this->derivedPath($photo, 'mask', 'png');
@@ -137,6 +138,13 @@ class VehicleProcessingService
     public function finish(int $vehicleId): void
     {
         Vehicle::withoutGlobalScopes()->whereKey($vehicleId)->update(['status' => VehicleStatus::Ready]);
+    }
+
+    private function logo(VehiclePhoto $photo): ?string
+    {
+        $path = $photo->company->logo_path;
+
+        return $path !== null && $this->disk()->exists($path) ? $this->disk()->get($path) : null;
     }
 
     private function derivedPath(VehiclePhoto $photo, string $kind, string $extension): string
