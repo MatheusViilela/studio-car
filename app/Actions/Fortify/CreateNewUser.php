@@ -27,6 +27,8 @@ class CreateNewUser implements CreatesNewUsers
             'company_name' => ['required', 'string', 'max:255'],
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
+        ], attributes: [
+            'company_name' => 'nome da concessionária',
         ])->validate();
 
         return $this->companyService->register($validated);

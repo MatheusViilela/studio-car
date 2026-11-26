@@ -127,6 +127,7 @@ Telas principais e o que cada uma precisa:
 ## Idioma e convenções
 
 - Interface, mensagens de validação e textos para o usuário em português do Brasil.
+- Traduções base (validação, auth, Fortify, e-mails) vêm do pacote `lucascudo/laravel-pt-br-localization`, publicadas em `lang/pt_BR`. Não edite esses arquivos: nomes de atributos próprios vão na validação (`attributes:` / `validationAttributes()`). As chaves do projeto que o pacote não tem ficam acrescentadas em `lang/pt_BR.json`; ao republicar o pacote com `--force`, mescle de volta essas chaves.
 - Código, nomes de classes, métodos, variáveis e tabelas em inglês.
 - Siga as convenções do Laravel (PSR-12, Laravel Pint).
 - Use Form Requests apenas em rotas fora do Livewire. No Livewire, a validação fica no Form.

@@ -33,7 +33,7 @@ test('security settings page renders the password form', function () {
         ->withSession(['auth.password_confirmed_at' => time()])
         ->get(route('security.edit'))
         ->assertOk()
-        ->assertSee('Alterar senha');
+        ->assertSee('Atualizar a senha');
 });
 
 test('password can be updated', function () {
