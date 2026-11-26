@@ -6,7 +6,6 @@ use App\Enums\PhotoStatus;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Services\VehiclePhotoService;
-use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -88,10 +87,7 @@ class VehiclePhotos extends Component
         $this->reset('uploads');
         unset($this->photos);
 
-        Flux::toast(
-            variant: 'success',
-            text: count($stored) === 1 ? 'Foto enviada.' : count($stored).' fotos enviadas.',
-        );
+        $this->dispatch('photos-stored', count: count($stored));
     }
 
     public function movePhoto(VehiclePhotoService $vehiclePhotoService, int $photoId, int $position): void

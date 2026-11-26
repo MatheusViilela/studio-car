@@ -22,7 +22,8 @@ test('selected photos are uploaded to the vehicle', function () {
         ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
         ->set('uploads', [UploadedFile::fake()->image('front.jpg'), UploadedFile::fake()->image('side.jpg')])
         ->assertHasNoErrors()
-        ->assertSet('uploads', []);
+        ->assertSet('uploads', [])
+        ->assertDispatched('photos-stored', count: 2);
 
     expect($vehicle->photos()->count())->toBe(2);
 });
