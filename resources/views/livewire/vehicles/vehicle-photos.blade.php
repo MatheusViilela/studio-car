@@ -94,7 +94,18 @@
                         <img src="{{ $photo->thumbnailUrl() }}" alt="" class="size-full object-cover opacity-60 blur-[2px]" />
                         <flux:skeleton animate="shimmer" class="absolute inset-0 size-full rounded-none bg-transparent!" />
                     @elseif ($photo->isProcessed())
-                        <img src="{{ $photo->processedThumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-700 starting:opacity-0 starting:scale-[1.02]" />
+                        <button
+                            type="button"
+                            wire:click="showPhoto({{ $photo->id }})"
+                            class="block size-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+                            aria-label="Ver antes e depois"
+                        >
+                            <img src="{{ $photo->processedThumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-700 starting:opacity-0 starting:scale-[1.02]" />
+                            <span class="absolute end-2 bottom-2 flex items-center gap-1 rounded-full bg-black/55 px-2 py-1 text-xs font-medium text-white opacity-0 backdrop-blur transition group-hover:opacity-100 max-sm:opacity-100">
+                                <flux:icon.arrows-right-left variant="micro" />
+                                <span class="max-sm:sr-only">Antes e depois</span>
+                            </span>
+                        </button>
                     @elseif ($photo->isPrepared())
                         <img src="{{ $photo->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-500 starting:opacity-0" />
                     @else
@@ -120,6 +131,25 @@
             </div>
         </template>
     </div>
+
+    <flux:modal name="photo-viewer" class="w-full max-w-5xl p-0! md:p-0!">
+        @if ($this->viewingPhoto?->isProcessed())
+            <div class="flex flex-col">
+                <div class="px-5 pt-5 pb-4 pe-12">
+                    <flux:heading size="lg">Antes e depois</flux:heading>
+                    <flux:text class="mt-1 text-sm">Arraste a divisória para comparar com a foto original.</flux:text>
+                </div>
+
+                <x-before-after
+                    wire:key="before-after-{{ $this->viewingPhoto->id }}-{{ $this->viewingPhoto->processed_at?->timestamp }}"
+                    :before="$this->viewingPhoto->originalUrl()"
+                    :after="$this->viewingPhoto->processedUrl()"
+                    :placement="$this->viewingPhoto->beforePlacement()"
+                    class="rounded-b-xl"
+                />
+            </div>
+        @endif
+    </flux:modal>
 
     @can('update', $vehicle)
         <flux:modal name="process-photos" class="w-full md:w-[34rem]">

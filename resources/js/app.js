@@ -78,6 +78,40 @@ document.addEventListener('alpine:init', () => {
 })
 
 /**
+ * Slider de antes e depois: arrastar (mouse ou dedo) ou usar as setas do
+ * teclado move a divisória. Na vertical, o toque continua rolando a página.
+ */
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('beforeAfter', () => ({
+        position: 50,
+        dragging: false,
+
+        start(event) {
+            this.dragging = true
+            this.$root.setPointerCapture(event.pointerId)
+            this.follow(event)
+        },
+
+        follow(event) {
+            if (! this.dragging) {
+                return
+            }
+
+            const box = this.$root.getBoundingClientRect()
+            this.position = Math.min(100, Math.max(0, (event.clientX - box.left) / box.width * 100))
+        },
+
+        stop() {
+            this.dragging = false
+        },
+
+        nudge(step) {
+            this.position = Math.min(100, Math.max(0, this.position + step))
+        },
+    }))
+})
+
+/**
  * Aplica a nova cor da empresa assim que ela é salva, sem recarregar a página.
  */
 window.addEventListener('brand-theme-updated', (event) => {

@@ -107,6 +107,27 @@ class VehiclePhoto extends Model
         return $this->status === PhotoStatus::Done && $this->processed_thumbnail_path !== null;
     }
 
+    /**
+     * Where the original sits on the studio image, in percent of the studio
+     * image size, so the "before" lines up with the "after" in the slider.
+     *
+     * @return array{left: float, top: float, width: float}|null
+     */
+    public function beforePlacement(): ?array
+    {
+        if ($this->transform === null || $this->width === null) {
+            return null;
+        }
+
+        ['scale' => $scale, 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height] = $this->transform;
+
+        return [
+            'left' => round($x / $width * 100, 4),
+            'top' => round($y / $height * 100, 4),
+            'width' => round($this->width * $scale / $width * 100, 4),
+        ];
+    }
+
     public function processedUrl(): ?string
     {
         return $this->temporaryUrl($this->processed_path);

@@ -162,3 +162,27 @@ test('the page is told when the studio photos are ready', function () {
 
     $component->call('checkProgress')->assertDispatched('vehicle-status-changed');
 });
+
+test('a processed photo opens in the before and after viewer', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $photo = VehiclePhoto::factory()->for($vehicle)->processed()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('showPhoto', $photo->id)
+        ->assertSet('viewingPhotoId', $photo->id)
+        ->assertSee('role="slider"', escape: false)
+        ->assertSee('left: 25%; top: 22.2222%; width: 33.3333%', escape: false);
+});
+
+test('a photo of another company cannot be opened in the viewer', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $otherPhoto = VehiclePhoto::factory()->processed()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('showPhoto', $otherPhoto->id)
+        ->assertNotFound();
+});

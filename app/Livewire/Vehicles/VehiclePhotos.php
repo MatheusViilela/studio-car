@@ -22,6 +22,7 @@ use Livewire\WithFileUploads;
 /**
  * @property-read Collection<int, VehiclePhoto> $photos
  * @property-read bool $isProcessing
+ * @property-read VehiclePhoto|null $viewingPhoto
  */
 class VehiclePhotos extends Component
 {
@@ -36,6 +37,9 @@ class VehiclePhotos extends Component
 
     /** Scene chosen in the "process photos" modal. */
     public ?int $backgroundId = null;
+
+    /** Photo open in the before and after viewer. */
+    public ?int $viewingPhotoId = null;
 
     /** Whether the vehicle was in the studio at the last check, to notice when it finishes. */
     public bool $wasProcessing = false;
@@ -67,6 +71,12 @@ class VehiclePhotos extends Component
         return $this->photos->contains(
             fn (VehiclePhoto $photo): bool => ! $photo->isPrepared() && $photo->status !== PhotoStatus::Failed,
         );
+    }
+
+    #[Computed]
+    public function viewingPhoto(): ?VehiclePhoto
+    {
+        return $this->photos->firstWhere('id', $this->viewingPhotoId);
     }
 
     #[Computed]
@@ -137,6 +147,15 @@ class VehiclePhotos extends Component
         }
 
         $this->wasProcessing = $this->isProcessing;
+    }
+
+    public function showPhoto(int $photoId): void
+    {
+        $this->authorize('view', $this->vehicle);
+
+        $this->viewingPhotoId = $this->vehicle->photos()->findOrFail($photoId)->id;
+
+        Flux::modal('photo-viewer')->show();
     }
 
     public function updatedUploads(VehiclePhotoService $vehiclePhotoService): void
