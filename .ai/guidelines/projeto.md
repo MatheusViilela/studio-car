@@ -1,0 +1,144 @@
+# CLAUDE.md
+
+Regras do projeto para o Claude seguir em todo trabalho neste repositório.
+
+## O produto
+
+SaaS para concessionárias: transforma fotos de veículos tiradas no pátio/galpão em imagens profissionais de estúdio usando IA. Foco inicial: concessionárias de Cruzeiro/SP. Começamos pelo core e só adicionamos o que for necessário.
+
+**Princípio inegociável: a IA trabalha em volta do carro, nunca no carro.** O veículo da foto final precisa ser fiel ao real (rodas, riscos, lataria, detalhes). Nunca proponha uma solução em que um modelo generativo redesenhe os pixels do veículo.
+
+## Stack
+
+- Laravel (última versão estável), PHP 8.3+
+- Livewire + Flux UI + Tailwind CSS + Alpine.js (o que já vem com o Livewire)
+- Filas: Redis + Laravel Horizon
+- Storage: S3 compatível (S3 ou Cloudflare R2), via `Storage` facade
+- Pagamentos: Stripe via Laravel Cashier
+- Não adicionar bibliotecas JS extras (React, Vue, jQuery, sliders prontos etc.). Interações ficam em Alpine.
+- Não adicionar pacotes Composer sem perguntar antes.
+
+## Arquitetura
+
+Separação de responsabilidades:
+
+| Camada | Responsabilidade | Não pode |
+| --- | --- | --- |
+| Livewire Component | Estado da tela, eventos, redirecionamento | Ter regra de negócio ou query complexa |
+| Livewire Form (`app/Livewire/Forms`) | Dados do formulário e validação | Persistir dados |
+| Service (`app/Services`) | Regra de negócio, transações, disparo de jobs | Conhecer Livewire, `request()` ou sessão |
+| Job (`app/Jobs`) | Trabalho assíncrono (processamento de imagem) | Rodar na requisição HTTP |
+| Contracts + Providers (`app/Services/ImageProcessing`) | Integração com APIs de IA atrás de interfaces | Vazar detalhes do fornecedor para o resto do app |
+
+Regras:
+
+- O Component recebe o Service por injeção no método (`public function save(VehicleService $service)`) e fica fino.
+- O Service recebe dados simples (models, arrays, DTOs), nunca o Form ou o Component. Assim ele é reaproveitável em API, commands e testes.
+- Toda escrita com múltiplas tabelas usa `DB::transaction`.
+- Fornecedores de IA ficam atrás de interfaces (`Segmenter`, `ShadowGenerator` etc.) com bind no `AppServiceProvider`. Trocar de fornecedor = mudar uma linha.
+- Cada interface tem uma implementação *fake* para testes e desenvolvimento local, sem gastar crédito de API.
+
+Estrutura de referência:
+
+```
+app/
+├── Livewire/
+│   ├── Vehicles/ (VehicleIndex, CreateVehicle, ShowVehicle)
+│   └── Forms/ (VehicleForm)
+├── Services/
+│   ├── VehicleService.php
+│   ├── PlanLimitService.php
+│   └── ImageProcessing/
+│       ├── ImagePipeline.php
+│       ├── Contracts/
+│       └── Providers/
+├── Jobs/ProcessVehiclePhoto.php
+└── Models/
+```
+
+## Entidades
+
+- `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`).
+- `users`: pertencem a uma company, com `role` (`owner`, `admin`, `member`).
+- `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`).
+- `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `original_path`, `processed_path`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`.
+- `backgrounds`: cenários. `company_id` nulo = cenário global da plataforma.
+- `subscriptions` / `subscription_items`: tabelas do Cashier com `company_id` no lugar de `user_id`.
+
+Use enums PHP nativos (backed enums) para os status e roles, com cast no model.
+
+## Multi-tenancy
+
+- Banco único, `company_id` em toda tabela de dados do cliente.
+- Trait `BelongsToCompany` com Global Scope filtrando pela empresa do usuário logado e preenchendo `company_id` no `creating`.
+- Policies para todo acesso a veículos, fotos e cenários. Nunca confie só no scope.
+- Paths de storage sempre prefixados: `companies/{company_id}/...`.
+- Todo teste de feature que envolve dados de cliente deve checar que uma empresa não acessa dados de outra.
+
+## Pipeline de imagem
+
+Ordem fixa dentro do `ImagePipeline`:
+
+1. **Recorte:** segmentação gera a máscara do veículo.
+2. **Composição:** veículo sobre o cenário escolhido, com escala e posição no chão.
+3. **IA em volta do carro:** inpainting com a máscara invertida, só para sombra de contato, reflexo no piso e integração da luz nas bordas.
+4. **Overlay do original:** os pixels originais do veículo são colados de volta por cima do resultado. Este passo é obrigatório.
+5. **Extras:** borrar placa e aplicar logo da concessionária, quando configurados.
+
+Regras:
+
+- Processamento sempre em Job na fila, nunca na requisição.
+- Um Job por foto, agrupados em `Bus::batch()` por veículo. O callback `then()` marca o veículo como `ready`.
+- Jobs com `tries`, `backoff` e `failed()` gravando `status = failed` e `error_message`.
+- Registrar `provider` e `cost_cents` em cada foto processada.
+- O original nunca é sobrescrito nem apagado.
+- Verificar o limite do plano (`PlanLimitService`) antes de despachar o processamento.
+
+## Pagamentos
+
+- Billing por empresa, nunca por usuário.
+- Limites de plano ficam em `config/plans.php`, mapeando o `price_id` do Stripe para os limites (ex.: veículos por mês). Não usar metered billing no MVP.
+- Webhooks do Stripe tratados desde o início (pagamento recusado, cancelamento, fim do trial).
+- Chaves e `price_id` sempre via `.env`/config, nunca no código.
+
+## Front-end
+
+O produto vende foto bonita: a interface é discreta e a imagem é a estrela.
+
+- Tons neutros, bastante espaço em branco, uma única cor de destaque e modo escuro bem resolvido em todas as telas.
+- Referência: entre a Linear e um showroom premium. Nada de cara de painel administrativo genérico.
+- Use componentes Flux sempre que existirem. Quando faltar um componente, crie um Blade component reutilizável em `resources/views/components` no mesmo estilo.
+- Mobile first: o upload acontece no celular, no pátio. Toda tela precisa funcionar bem em 375px.
+- Navegação com `wire:navigate`.
+- Skeletons em vez de spinners. Shimmer nas fotos em processamento.
+- Estados vazios com texto amigável e uma ação clara.
+- Toasts para sucesso e erro.
+- `wire:poll` enquanto um veículo estiver `processing`, parando quando ficar `ready`.
+
+Telas principais e o que cada uma precisa:
+
+- **Upload:** área grande de arrastar e soltar; no celular, "Tirar fotos / Escolher da galeria"; miniaturas imediatas; reordenar arrastando (Alpine).
+- **Processamento:** grade de fotos com shimmer que vira o resultado com transição suave.
+- **Antes e depois:** slider arrastável sobre a foto (Alpine puro).
+- **Cenários:** escolha por miniaturas, com o padrão da loja marcado.
+- **Painel:** veículos recentes, fotos processadas no mês e barra de uso do plano.
+
+## Idioma e convenções
+
+- Interface, mensagens de validação e textos para o usuário em português do Brasil.
+- Código, nomes de classes, métodos, variáveis e tabelas em inglês.
+- Siga as convenções do Laravel (PSR-12, Laravel Pint).
+- Use Form Requests apenas em rotas fora do Livewire. No Livewire, a validação fica no Form.
+- Nada de lógica em views Blade além de exibição.
+
+## Testes
+
+- Testes de feature para todo Service e fluxo principal (criar veículo, processar fotos, limite do plano, isolamento entre empresas).
+- Use `Bus::fake()`, `Queue::fake()`, `Storage::fake()` e as implementações fake da IA. Nenhum teste chama API real.
+
+## Como trabalhar
+
+- Escopo de MVP: implemente o mínimo que resolve o problema. Proponha melhorias, mas não as implemente sem pedir.
+- Antes de mudanças grandes (nova tabela, novo pacote, mudar o pipeline), explique o plano e espere confirmação.
+- Ao criar uma tela, entregue o Component, o Form (se houver), a view Blade e os ajustes de rota juntos.
+- Ao criar migrations, crie também model, factory e, quando fizer sentido, policy.
