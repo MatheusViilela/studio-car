@@ -21,12 +21,13 @@ class CompanyService
                 'name' => $data['company_name'],
             ]);
 
-            return $company->users()->create([
+            $user = $company->users()->create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
-                'role' => UserRole::Owner,
             ]);
+
+            return $user->assignRole(UserRole::Owner);
         });
     }
 }

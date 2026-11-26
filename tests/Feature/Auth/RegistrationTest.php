@@ -29,7 +29,7 @@ test('registration creates the company with the user as its owner', function () 
     $user = User::firstWhere('email', 'test@example.com');
 
     $this->assertAuthenticatedAs($user);
-    expect($user->role)->toBe(UserRole::Owner)
+    expect($user->getRoleNames()->all())->toBe([UserRole::Owner->value])
         ->and($user->company->name)->toBe('Auto Cruzeiro');
 });
 

@@ -60,7 +60,7 @@ app/
 ## Entidades
 
 - `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`).
-- `users`: pertencem a uma company, com `role` (`owner`, `admin`, `member`).
+- `users`: pertencem a uma company. Papéis (`owner`, `admin`, `member`) via spatie/laravel-permission, sem teams (cada usuário pertence a uma única empresa). Os nomes dos papéis vêm do enum `App\Enums\UserRole`; use sempre o enum (`$user->hasRole(UserRole::Owner)`), nunca a string solta. Permissions ainda não são usadas.
 - `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`).
 - `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `original_path`, `processed_path`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`.
 - `backgrounds`: cenários. `company_id` nulo = cenário global da plataforma.

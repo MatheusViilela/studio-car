@@ -20,6 +20,14 @@ class UserFactory extends Factory
     protected static ?string $password;
 
     /**
+     * Give every created user the member role unless a state replaces it.
+     */
+    public function configure(): static
+    {
+        return $this->afterCreating(fn (User $user) => $user->assignRole(UserRole::Member));
+    }
+
+    /**
      * Define the model's default state.
      *
      * @return array<string, mixed>
@@ -28,7 +36,6 @@ class UserFactory extends Factory
     {
         return [
             'company_id' => Company::factory(),
-            'role' => UserRole::Member,
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
@@ -52,9 +59,7 @@ class UserFactory extends Factory
      */
     public function owner(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Owner,
-        ]);
+        return $this->afterCreating(fn (User $user) => $user->syncRoles(UserRole::Owner));
     }
 
     /**
@@ -62,8 +67,6 @@ class UserFactory extends Factory
      */
     public function admin(): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role' => UserRole::Admin,
-        ]);
+        return $this->afterCreating(fn (User $user) => $user->syncRoles(UserRole::Admin));
     }
 }

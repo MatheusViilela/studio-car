@@ -4,7 +4,7 @@ use App\Enums\UserRole;
 use App\Models\User;
 
 test('users can delete their own account unless they own the company', function (UserRole $role, bool $allowed) {
-    $user = User::factory()->create(['role' => $role]);
+    $user = User::factory()->create()->syncRoles($role);
 
     expect($user->can('delete', $user))->toBe($allowed);
 })->with([
