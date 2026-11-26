@@ -59,7 +59,7 @@ app/
 
 ## Entidades
 
-- `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`).
+- `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`). Tem `logo_path` (aplicado nas fotos processadas) e `brand_color` (hex, opcional). A cor da marca substitui a cor de destaque da interface após o login; as variações legíveis para texto e modo escuro são derivadas em `App\Services\BrandColor`. Só owner e admin editam (Configurações → Empresa).
 - `users`: pertencem a uma company. Papéis (`owner`, `admin`, `member`) via spatie/laravel-permission, sem teams (cada usuário pertence a uma única empresa). Os nomes dos papéis vêm do enum `App\Enums\UserRole`; use sempre o enum (`$user->hasRole(UserRole::Owner)`), nunca a string solta. Permissions ainda não são usadas.
 - `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`).
 - `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `source_path` (arquivo exatamente como enviado, pode ser HEIC; nunca alterado nem apagado), `original_path` (JPEG na orientação correta, gerado do source; entrada do pipeline e imagem "antes"), `thumbnail_path`, `processed_path`, `width`, `height`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`. Disco definido em `config/media.php` (`MEDIA_DISK`).

@@ -76,3 +76,14 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 })
+
+/**
+ * Aplica a nova cor da empresa assim que ela é salva, sem recarregar a página.
+ */
+window.addEventListener('brand-theme-updated', (event) => {
+    const style = document.getElementById('brand-theme')
+
+    if (style) {
+        style.textContent = event.detail.css
+    }
+})

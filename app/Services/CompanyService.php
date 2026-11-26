@@ -5,7 +5,11 @@ namespace App\Services;
 use App\Enums\UserRole;
 use App\Models\Company;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
 
 class CompanyService
 {
@@ -29,5 +33,39 @@ class CompanyService
 
             return $user->assignRole(UserRole::Owner);
         });
+    }
+
+    /**
+     * Update the company's name and brand color, and replace its logo when a new one is given.
+     *
+     * @param  array{name: string, brand_color: string|null}  $data
+     */
+    public function updateBranding(Company $company, array $data, ?UploadedFile $logo = null): Company
+    {
+        $previousLogo = $company->logo_path;
+
+        $company->fill($data);
+
+        if ($logo !== null) {
+            $path = $logo->storeAs(
+                "companies/{$company->id}/branding",
+                'logo-'.Str::uuid().'.'.strtolower($logo->getClientOriginalExtension()),
+                config('media.disk'),
+            );
+
+            if ($path === false) {
+                throw new RuntimeException('The company logo could not be stored.');
+            }
+
+            $company->logo_path = $path;
+        }
+
+        $company->save();
+
+        if ($logo !== null && $previousLogo !== null) {
+            Storage::disk(config('media.disk'))->delete($previousLogo);
+        }
+
+        return $company;
     }
 }

@@ -15,6 +15,7 @@ use Intervention\Image\Drivers\Imagick\Driver;
 use Intervention\Image\Format;
 use Intervention\Image\ImageManager;
 use InvalidArgumentException;
+use RuntimeException;
 
 class VehiclePhotoService
 {
@@ -45,9 +46,15 @@ class VehiclePhotoService
             $directory = "companies/{$vehicle->company_id}/vehicles/{$vehicle->id}/source";
             $filename = Str::uuid().'.'.strtolower($file->getClientOriginalExtension());
 
+            $sourcePath = $file->storeAs($directory, $filename, config('media.disk'));
+
+            if ($sourcePath === false) {
+                throw new RuntimeException('The vehicle photo could not be stored.');
+            }
+
             $photo = new VehiclePhoto([
                 'vehicle_id' => $vehicle->id,
-                'source_path' => $file->storeAs($directory, $filename, config('media.disk')),
+                'source_path' => $sourcePath,
                 'position' => $nextPosition++,
             ]);
             $photo->company_id = $vehicle->company_id;
