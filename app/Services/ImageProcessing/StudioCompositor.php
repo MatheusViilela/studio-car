@@ -33,8 +33,11 @@ class StudioCompositor
     private const EDGE_TOLERANCE = 0.01;
 
     /**
+     * The vehicle cutout and where it sits are returned too, so later steps
+     * can paste the original pixels back on top.
+     *
      * @param  float  $floorLine  Where the tires touch the scene floor, from 0 (top) to 1 (bottom).
-     * @return array{image: Imagick, transform: array{scale: float, x: int, y: int, width: int, height: int}}
+     * @return array{image: Imagick, transform: array{scale: float, x: int, y: int, width: int, height: int}, vehicle: Imagick, vehicleX: int, vehicleY: int}
      *
      * @throws VehicleNotFoundInPhoto
      */
@@ -101,10 +104,15 @@ class StudioCompositor
         // The original vehicle pixels always go on top of everything else.
         $image->compositeImage($cutout, Imagick::COMPOSITE_OVER, $transform['x'] + $left, $transform['y'] + $top);
 
-        $cutout->clear();
         $mask->clear();
 
-        return ['image' => $image, 'transform' => $transform];
+        return [
+            'image' => $image,
+            'transform' => $transform,
+            'vehicle' => $cutout,
+            'vehicleX' => $transform['x'] + $left,
+            'vehicleY' => $transform['y'] + $top,
+        ];
     }
 
     /**

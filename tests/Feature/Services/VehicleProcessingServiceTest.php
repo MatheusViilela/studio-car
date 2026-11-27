@@ -7,7 +7,9 @@ use App\Jobs\ProcessVehiclePhoto;
 use App\Models\Background;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
+use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
+use App\Services\ImageProcessing\Integration;
 use App\Services\PlanLimitService;
 use App\Services\VehicleProcessingService;
 use Illuminate\Bus\PendingBatch;
@@ -144,6 +146,29 @@ test('processing a photo again reuses its mask instead of paying for a new one',
         ->status->toBe(PhotoStatus::Done)
         ->provider->toBe('fake')
         ->cost_cents->toBe(0);
+});
+
+test('the ai integration is recorded with its cost, also when the mask is reused', function () {
+    [$photo] = photoReadyForStudio();
+    $this->app->bind(SceneIntegrator::class, fn () => new class implements SceneIntegrator
+    {
+        public function integrate(string $image): Integration
+        {
+            return new Integration($image, 'openai', 6);
+        }
+    });
+
+    app(VehicleProcessingService::class)->processPhoto($photo);
+
+    expect($photo->refresh())
+        ->provider->toBe('fake+openai')
+        ->cost_cents->toBe(6);
+
+    app(VehicleProcessingService::class)->processPhoto($photo);
+
+    expect($photo->refresh())
+        ->provider->toBe('fake+openai')
+        ->cost_cents->toBe(6);
 });
 
 test('finishing the batch marks the vehicle as ready', function () {

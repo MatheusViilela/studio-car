@@ -126,7 +126,7 @@ test('shadows and reflection never change a single vehicle pixel', function () {
     $height = (int) floor($y + 200 * $scale) - 3 - $top;
     $inside = fn (Imagick $image) => $image->exportImagePixels($left, $top, $width, $height, 'RGB', Imagick::PIXEL_CHAR);
 
-    expect($inside($withShadows['image']))->toBe($inside($withoutShadows['image']));
+    expect(count(array_diff_assoc($inside($withShadows['image']), $inside($withoutShadows['image']))))->toBe(0, 'Vehicle pixels changed by the shadows.');
 });
 
 test('the vehicle gets a shadow on the floor right below it', function () {

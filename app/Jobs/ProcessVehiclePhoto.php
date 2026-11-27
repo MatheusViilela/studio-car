@@ -16,7 +16,8 @@ class ProcessVehiclePhoto implements ShouldQueue
 
     public int $tries = 3;
 
-    public int $timeout = 180;
+    /** Segmentation plus AI integration can take a couple of minutes on retries. */
+    public int $timeout = 300;
 
     /**
      * @var array<int, int>

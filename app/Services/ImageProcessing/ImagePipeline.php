@@ -3,23 +3,38 @@
 namespace App\Services\ImageProcessing;
 
 use App\Exceptions\VehicleNotFoundInPhoto;
+use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
 use Imagick;
+use ImagickDraw;
+use ImagickPixel;
 
 /**
  * Turns a yard photo into a studio photo, always in this order:
  * 1. segmentation (the vehicle mask);
- * 2. composition on the scene, scaled and standing on the floor line;
- * 3. shadow and reflection drawn on the floor around the vehicle;
- * 4. the original vehicle pixels pasted on top of everything;
+ * 2. composition on the scene, scaled and standing on the floor line, with a
+ *    calculated shadow (StudioCompositor);
+ * 3. AI around the vehicle: shadow, reflection and light (SceneIntegrator),
+ *    used only on the floor around the lower part of the vehicle;
+ * 4. the original vehicle pixels pasted back on top of everything;
  * 5. extras: the dealership logo (the plate blur will come here too).
- * Steps 2 to 4 happen in the StudioCompositor.
+ *
+ * When the AI step fails the whole photo fails, so the job can retry it.
  */
 class ImagePipeline
 {
+    /**
+     * Where the AI result starts to be used, as a fraction of the vehicle
+     * height from its top. Above it the calculated composition is kept: the
+     * AI sometimes redraws the vehicle slightly larger or higher, and its copy
+     * would show around the original as a ghost roof or mirrors.
+     */
+    private const AI_FLOOR_FROM = 0.7;
+
     public function __construct(
         private Segmenter $segmenter,
         private StudioCompositor $compositor,
+        private SceneIntegrator $integrator,
         private LogoStamper $logoStamper,
     ) {}
 
@@ -37,14 +52,23 @@ class ImagePipeline
         $segmentation = $mask === null ? $this->segmenter->segment($original) : null;
         $mask ??= $segmentation?->mask;
 
-        $result = $this->compositor->compose(
+        $composition = $this->compositor->compose(
             $this->read($original),
             $this->read((string) $mask),
             $this->read($background),
             $floorLine,
         );
 
-        $image = $result['image'];
+        $vehicle = $composition['vehicle'];
+        [$image, $integration] = $this->integrate(
+            $composition['image'],
+            floorFrom: (int) round($composition['vehicleY'] + $vehicle->getImageHeight() * self::AI_FLOOR_FROM),
+            feather: max(1.0, $vehicle->getImageHeight() * 0.05),
+        );
+
+        // The vehicle always ends up with its original pixels, whatever the AI drew.
+        $image->compositeImage($vehicle, Imagick::COMPOSITE_OVER, $composition['vehicleX'], $composition['vehicleY']);
+        $vehicle->clear();
 
         if ($logo !== null) {
             $this->logoStamper->stamp($image, $logo);
@@ -63,10 +87,58 @@ class ImagePipeline
             image: $studio,
             thumbnail: $thumbnail,
             mask: (string) $mask,
-            transform: $result['transform'],
+            transform: $composition['transform'],
             provider: $segmentation?->provider,
             costCents: $segmentation->costCents ?? 0,
+            integrationProvider: $integration?->provider,
+            integrationCostCents: $integration->costCents ?? 0,
         );
+    }
+
+    /**
+     * The composed image with the AI result blended in on the floor around the
+     * vehicle, or the composed image itself when no AI is configured.
+     *
+     * @param  int  $floorFrom  Scene row where the AI result starts to show.
+     * @param  float  $feather  Height of the soft transition into the AI result.
+     * @return array{0: Imagick, 1: Integration|null}
+     */
+    private function integrate(Imagick $composed, int $floorFrom, float $feather): array
+    {
+        $composed->setImageFormat('jpeg');
+        $composed->setImageCompressionQuality(90);
+
+        $integration = $this->integrator->integrate($composed->getImageBlob());
+
+        if ($integration->provider === null) {
+            return [$composed, null];
+        }
+
+        $width = $composed->getImageWidth();
+        $height = $composed->getImageHeight();
+
+        $result = $this->read($integration->image);
+        $result->resizeImage($width, $height, Imagick::FILTER_LANCZOS, 1);
+        $result->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $result->setImageType(Imagick::IMGTYPE_TRUECOLOR);
+
+        $floor = new Imagick;
+        $floor->newImage($width, $height, new ImagickPixel('black'));
+        $draw = new ImagickDraw;
+        $draw->setFillColor(new ImagickPixel('white'));
+        $draw->rectangle(0, $floorFrom, $width, $height);
+        $floor->drawImage($draw);
+        $floor->blurImage(0, $feather);
+        $floor->setImageAlphaChannel(Imagick::ALPHACHANNEL_OFF);
+
+        $result->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+        $result->compositeImage($floor, Imagick::COMPOSITE_COPYOPACITY, 0, 0);
+        $composed->compositeImage($result, Imagick::COMPOSITE_OVER, 0, 0);
+
+        $result->clear();
+        $floor->clear();
+
+        return [$composed, $integration];
     }
 
     private function read(string $binary): Imagick

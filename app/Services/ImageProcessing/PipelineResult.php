@@ -10,6 +10,8 @@ final readonly class PipelineResult
      * @param  string  $mask  Grayscale PNG binary used to cut the vehicle.
      * @param  array{scale: float, x: int, y: int, width: int, height: int}  $transform  How the original was placed on the scene.
      * @param  string|null  $provider  Who segmented the vehicle; null when an earlier mask was reused.
+     * @param  int  $costCents  Cost of the segmentation.
+     * @param  string|null  $integrationProvider  Who integrated the vehicle into the scene; null when the calculated shadow was kept.
      */
     public function __construct(
         public string $image,
@@ -18,5 +20,7 @@ final readonly class PipelineResult
         public array $transform,
         public ?string $provider,
         public int $costCents,
+        public ?string $integrationProvider = null,
+        public int $integrationCostCents = 0,
     ) {}
 }

@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
 use App\Services\ImageProcessing\Contracts\ShadowGenerator;
+use App\Services\ImageProcessing\Providers\FakeSceneIntegrator;
 use App\Services\ImageProcessing\Providers\FakeSegmenter;
 use App\Services\ImageProcessing\Providers\ImagickShadowGenerator;
+use App\Services\ImageProcessing\Providers\OpenAiSceneIntegrator;
 use App\Services\ImageProcessing\Providers\PhotoroomSegmenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -30,6 +33,15 @@ class AppServiceProvider extends ServiceProvider
 
         // Calculated with Imagick, so it costs nothing and runs everywhere.
         $this->app->bind(ShadowGenerator::class, ImagickShadowGenerator::class);
+
+        $this->app->bind(SceneIntegrator::class, fn (): SceneIntegrator => filled(config('services.openai.key')) && config('services.openai.studio_integration')
+            ? new OpenAiSceneIntegrator(
+                apiKey: config('services.openai.key'),
+                model: config('services.openai.image_model'),
+                quality: config('services.openai.image_quality'),
+                costCents: config('services.openai.image_cost_cents'),
+            )
+            : new FakeSceneIntegrator);
     }
 
     /**

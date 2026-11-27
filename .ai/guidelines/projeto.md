@@ -82,7 +82,7 @@ Ordem fixa dentro do `ImagePipeline`:
 
 1. **Recorte:** segmentação gera a máscara do veículo.
 2. **Composição:** veículo sobre o cenário escolhido, com escala e posição no chão.
-3. **IA em volta do carro:** inpainting com a máscara invertida, só para sombra de contato, reflexo no piso e integração da luz nas bordas.
+3. **IA em volta do carro:** o `SceneIntegrator` (OpenAI `gpt-image-2`, edição de imagem) recebe a foto composta e devolve sombra de contato, reflexo no piso e integração da luz. Só o chão em volta da parte de baixo do carro é aproveitado: acima disso fica a composição, porque a IA às vezes redesenha o carro maior ou mais alto e a cópia apareceria como fantasma.
 4. **Overlay do original:** os pixels originais do veículo são colados de volta por cima do resultado. Este passo é obrigatório.
 5. **Extras:** borrar placa e aplicar logo da concessionária, quando configurados.
 
@@ -90,7 +90,9 @@ Regras:
 
 - Processamento sempre em Job na fila, nunca na requisição.
 - Um Job por foto, agrupados em `Bus::batch()` por veículo, com `allowFailures()`. O callback `finally()` marca o veículo como `ready` mesmo que alguma foto falhe (a foto com falha mostra o motivo e pode ser reprocessada).
-- Sombra e reflexo ficam atrás do `ShadowGenerator`, que só desenha no cenário, antes de o carro ser colado. Hoje o bind usa o `ImagickShadowGenerator` (calculado, sem IA nem custo); o `FakeShadowGenerator` não desenha nada. Um teste garante que nenhum pixel opaco do carro muda com a sombra.
+- A sombra calculada (`ShadowGenerator`, bind `ImagickShadowGenerator`) desenha no cenário antes de o carro ser colado e serve de base para a IA. O `FakeShadowGenerator` não desenha nada.
+- A IA por foto é obrigatória quando configurada: se a OpenAI falhar, a foto falha e o job tenta de novo; não há reserva com a sombra calculada. Sem `OPENAI_API_KEY`, ou com `OPENAI_STUDIO_INTEGRATION=false`, o bind usa o `FakeSceneIntegrator`, que devolve a foto sem mexer. Qualidade em `OPENAI_IMAGE_QUALITY` (padrão `medium`) e custo estimado em `OPENAI_IMAGE_COST_CENTS`.
+- Testes garantem que nenhum pixel opaco do carro muda com a sombra nem com a IA. Na foto, `provider` registra `recorte+integração` (ex.: `photoroom+openai`) e `cost_cents` soma os dois.
 - O logo da empresa (`LogoStamper`) vai no canto superior direito de toda foto processada, quando a empresa tem logo.
 - O recorte (`Segmenter`) devolve só a máscara. Sem `PHOTOROOM_API_KEY`, o bind usa o `FakeSegmenter`. Com chave sandbox (`sandbox_...`), o `PhotoroomSegmenter` remove a marca d'água da máscara e registra custo zero.
 - Jobs com `tries`, `backoff` e `failed()` gravando `status = failed` e `error_message`.

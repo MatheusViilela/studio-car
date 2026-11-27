@@ -11,12 +11,14 @@ use App\Models\Background;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Services\ImageProcessing\ImagePipeline;
+use App\Services\ImageProcessing\PipelineResult;
 use Illuminate\Bus\Batch;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use Throwable;
 
@@ -118,8 +120,8 @@ class VehicleProcessingService
             'processed_path' => $processedPath,
             'processed_thumbnail_path' => $processedThumbnailPath,
             'transform' => $result->transform,
-            'provider' => $result->provider ?? $photo->provider,
-            'cost_cents' => $result->costCents,
+            'provider' => $this->providers($photo, $result),
+            'cost_cents' => $result->costCents + $result->integrationCostCents,
             'processed_at' => now(),
             'error_message' => null,
         ])->save();
@@ -138,6 +140,17 @@ class VehicleProcessingService
     public function finish(int $vehicleId): void
     {
         Vehicle::withoutGlobalScopes()->whereKey($vehicleId)->update(['status' => VehicleStatus::Ready]);
+    }
+
+    /**
+     * Who worked on the photo, as "segmenter+integrator". A reused mask keeps
+     * the segmenter of the earlier run.
+     */
+    private function providers(VehiclePhoto $photo, PipelineResult $result): ?string
+    {
+        $segmenter = $result->provider ?? Str::before((string) $photo->provider, '+');
+
+        return collect([$segmenter, $result->integrationProvider])->filter()->implode('+') ?: null;
     }
 
     private function logo(VehiclePhoto $photo): ?string

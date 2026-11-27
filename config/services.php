@@ -39,6 +39,19 @@ return [
         'cost_cents' => (int) env('PHOTOROOM_COST_CENTS', 0),
     ],
 
+    /*
+    | Image editing used to integrate the vehicle into the studio. Without a
+    | key, or with OPENAI_STUDIO_INTEGRATION=false, the calculated shadow is
+    | the final one. Costs are in US dollar cents, as the providers bill.
+    */
+    'openai' => [
+        'key' => env('OPENAI_API_KEY'),
+        'studio_integration' => (bool) env('OPENAI_STUDIO_INTEGRATION', true),
+        'image_model' => env('OPENAI_IMAGE_MODEL', 'gpt-image-2'),
+        'image_quality' => env('OPENAI_IMAGE_QUALITY', 'medium'),
+        'image_cost_cents' => (int) env('OPENAI_IMAGE_COST_CENTS', 6),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
