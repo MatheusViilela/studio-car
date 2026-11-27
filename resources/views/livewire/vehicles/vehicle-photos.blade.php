@@ -29,6 +29,8 @@
     </div>
 
     @can('update', $vehicle)
+        <x-vehicles.photo-tips :open="$this->photos->isEmpty()" />
+
         {{-- Celular: câmera ou galeria. --}}
         <div class="grid grid-cols-2 gap-3 sm:hidden">
             <label class="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-foreground">
