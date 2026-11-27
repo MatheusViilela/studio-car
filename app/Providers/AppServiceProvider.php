@@ -5,10 +5,13 @@ namespace App\Providers;
 use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
 use App\Services\ImageProcessing\Contracts\ShadowGenerator;
+use App\Services\ImageProcessing\Contracts\StudioComposer;
 use App\Services\ImageProcessing\Providers\FakeSceneIntegrator;
 use App\Services\ImageProcessing\Providers\FakeSegmenter;
+use App\Services\ImageProcessing\Providers\FakeStudioComposer;
 use App\Services\ImageProcessing\Providers\ImagickShadowGenerator;
 use App\Services\ImageProcessing\Providers\OpenAiSceneIntegrator;
+use App\Services\ImageProcessing\Providers\OpenAiStudioComposer;
 use App\Services\ImageProcessing\Providers\PhotoroomSegmenter;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -42,6 +45,15 @@ class AppServiceProvider extends ServiceProvider
                 costCents: config('services.openai.image_cost_cents'),
             )
             : new FakeSceneIntegrator);
+
+        $this->app->bind(StudioComposer::class, fn (): StudioComposer => filled(config('services.openai.key'))
+            ? new OpenAiStudioComposer(
+                apiKey: config('services.openai.key'),
+                model: config('services.openai.image_model'),
+                quality: config('services.openai.image_quality'),
+                costCents: config('services.openai.image_cost_cents'),
+            )
+            : new FakeStudioComposer);
     }
 
     /**

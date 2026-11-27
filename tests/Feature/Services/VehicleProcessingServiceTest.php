@@ -10,6 +10,7 @@ use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
+use App\Services\ImageProcessing\Contracts\StudioComposer;
 use App\Services\ImageProcessing\Integration;
 use App\Services\PlanLimitService;
 use App\Services\VehicleProcessingService;
@@ -194,6 +195,33 @@ test('an interior shot keeps the cabin in place and shows the studio through the
         ->and($cabin['r'])->toBeGreaterThan(150)
         ->and($cabin['g'])->toBeLessThan(80)
         ->and(abs($glass['r'] - $glass['g']))->toBeLessThan(10);
+});
+
+test('the generative pipeline hands the photo and the scene to the ai, without segmentation', function () {
+    config(['media.studio_pipeline' => 'generative']);
+    [$photo] = photoReadyForStudio();
+    $this->mock(Segmenter::class)->shouldNotReceive('segment');
+    $this->app->bind(StudioComposer::class, fn () => new class implements StudioComposer
+    {
+        public function compose(string $photo, string $scene, PhotoKind $kind): Integration
+        {
+            return new Integration(solidImage(300, 225, 'blue', 'png'), 'openai', 7);
+        }
+    });
+
+    app(VehicleProcessingService::class)->processPhoto($photo);
+
+    $photo->refresh();
+    $studio = new Imagick;
+    $studio->readImageBlob((string) Storage::disk(config('media.disk'))->get((string) $photo->processed_path));
+
+    expect($photo)
+        ->status->toBe(PhotoStatus::Done)
+        ->provider->toBe('openai')
+        ->cost_cents->toBe(7)
+        ->transform->toBeNull()
+        ->mask_path->toBeNull()
+        ->and([$studio->getImageWidth(), $studio->getImageHeight()])->toBe([300, 225]);
 });
 
 test('finishing the batch marks the vehicle as ready', function () {

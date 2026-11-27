@@ -100,18 +100,27 @@ class VehicleProcessingService
         $mask = $photo->mask_path !== null && $disk->exists($photo->mask_path) ? $disk->get($photo->mask_path) : null;
         $background = Background::withoutGlobalScopes()->findOrFail($photo->background_id);
 
-        $result = $photo->isInterior()
-            ? $this->pipeline->processInterior($original, $mask, (string) $disk->get($background->image_path), $this->logo($photo))
-            : $this->pipeline->process(
+        $scene = (string) $disk->get($background->image_path);
+        $generative = config('media.studio_pipeline') === 'generative';
+
+        $result = match (true) {
+            $generative => $this->pipeline->processGenerative($original, $scene, $photo->kind, $this->logo($photo)),
+            $photo->isInterior() => $this->pipeline->processInterior($original, $mask, $scene, $this->logo($photo)),
+            default => $this->pipeline->process(
                 original: $original,
                 mask: $mask,
-                background: (string) $disk->get($background->image_path),
+                background: $scene,
                 floorLine: $background->floor_line,
                 logo: $this->logo($photo),
-            );
+            ),
+        };
 
-        $maskPath = $this->derivedPath($photo, 'mask', 'png');
-        $disk->put($maskPath, $result->mask);
+        $maskPath = $photo->mask_path;
+
+        if ($result->mask !== null) {
+            $maskPath = $this->derivedPath($photo, 'mask', 'png');
+            $disk->put($maskPath, $result->mask);
+        }
 
         $processedPath = $this->derivedPath($photo, 'processed', 'jpg');
         $processedThumbnailPath = $this->derivedPath($photo, 'processed-thumbnail', 'jpg');
@@ -125,7 +134,7 @@ class VehicleProcessingService
             'processed_path' => $processedPath,
             'processed_thumbnail_path' => $processedThumbnailPath,
             'transform' => $result->transform,
-            'provider' => $this->providers($photo, $result),
+            'provider' => $generative ? $result->integrationProvider : $this->providers($photo, $result),
             'cost_cents' => $result->costCents + $result->integrationCostCents,
             'processed_at' => now(),
             'error_message' => null,

@@ -29,4 +29,13 @@ return [
 
     'background_thumbnail_width' => 480,
 
+    /*
+    | How studio photos are made:
+    | - "composite": segmentation, composition on the scene, AI only around the
+    |   vehicle and the original pixels pasted back on top.
+    | - "generative": the AI receives the yard photo and the scene and returns
+    |   the finished photo; the vehicle is redrawn by the model.
+    */
+    'studio_pipeline' => env('STUDIO_PIPELINE', 'composite'),
+
 ];

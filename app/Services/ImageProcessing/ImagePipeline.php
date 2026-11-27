@@ -2,9 +2,11 @@
 
 namespace App\Services\ImageProcessing;
 
+use App\Enums\PhotoKind;
 use App\Exceptions\VehicleNotFoundInPhoto;
 use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
+use App\Services\ImageProcessing\Contracts\StudioComposer;
 use Imagick;
 use ImagickDraw;
 use ImagickPixel;
@@ -35,6 +37,7 @@ class ImagePipeline
         private Segmenter $segmenter,
         private StudioCompositor $compositor,
         private SceneIntegrator $integrator,
+        private StudioComposer $composer,
         private LogoStamper $logoStamper,
     ) {}
 
@@ -85,6 +88,41 @@ class ImagePipeline
             costCents: $segmentation->costCents ?? 0,
             integrationProvider: $integration?->provider,
             integrationCostCents: $integration->costCents ?? 0,
+        );
+    }
+
+    /**
+     * Generative pipeline: the AI receives the yard photo and the scene and
+     * returns the finished photograph, which only gets the logo here. There is
+     * no mask and no transform: the AI decides where the vehicle goes.
+     *
+     * @param  string  $original  JPEG binary of the upright original.
+     * @param  string  $background  Scene image binary.
+     * @param  string|null  $logo  The dealership logo binary, stamped on the result when given.
+     */
+    public function processGenerative(string $original, string $background, PhotoKind $kind, ?string $logo = null): PipelineResult
+    {
+        $composition = $this->composer->compose($original, $background, $kind);
+
+        $image = $this->read($composition->image);
+        $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $image->setImageType(Imagick::IMGTYPE_TRUECOLOR);
+
+        if ($logo !== null) {
+            $this->logoStamper->stamp($image, $logo);
+        }
+
+        [$studio, $thumbnail] = $this->encode($image);
+
+        return new PipelineResult(
+            image: $studio,
+            thumbnail: $thumbnail,
+            mask: null,
+            transform: null,
+            provider: null,
+            costCents: 0,
+            integrationProvider: $composition->provider,
+            integrationCostCents: $composition->costCents,
         );
     }
 

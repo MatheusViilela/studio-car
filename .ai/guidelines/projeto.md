@@ -100,6 +100,10 @@ Regras:
 - O original nunca é sobrescrito nem apagado.
 - Verificar o limite do plano (`PlanLimitService`) antes de despachar o processamento.
 
+### Pipeline generativa (em teste)
+
+Com `STUDIO_PIPELINE=generative`, decisão do dono do produto para teste, a OpenAI recebe a foto do pátio e o cenário e devolve a foto pronta (`StudioComposer`, `OpenAiStudioComposer`), sem recorte da Photoroom e sem colar o original por cima. Nesse modo a IA redesenha o carro, o que vai contra o princípio inegociável: a fidelidade depende só do prompt, então toda foto deve ser conferida no comparador de antes e depois. Interior usa um prompt próprio, que mantém a cabine e troca só a vista pelos vidros. A pipeline padrão continua `composite`.
+
 ## Pagamentos
 
 - Billing por empresa, nunca por usuário.
