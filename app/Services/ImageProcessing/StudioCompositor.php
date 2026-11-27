@@ -10,12 +10,16 @@ use ImagickPixel;
 /**
  * Places the vehicle on the scene: scales it to a consistent size, stands its
  * tires on the scene's floor line, lets the shadow generator draw on the floor
- * and pastes the original pixels through the mask as the last layer. Nothing
- * here invents or repaints vehicle pixels.
+ * and pastes the original pixels through the mask as the last layer. The only
+ * change to the vehicle is the uniform studio grade; nothing here invents or
+ * repaints vehicle pixels.
  */
 class StudioCompositor
 {
-    public function __construct(private ShadowGenerator $shadows) {}
+    public function __construct(
+        private ShadowGenerator $shadows,
+        private VehicleToneGrader $grader,
+    ) {}
 
     /** Widest the vehicle may get, as a fraction of the scene width. */
     private const MAX_WIDTH = 0.86;
@@ -163,11 +167,13 @@ class StudioCompositor
     }
 
     /**
-     * The original photo with everything outside the vehicle made transparent.
+     * The original photo, studio graded, with everything outside the vehicle
+     * made transparent.
      */
     private function cutout(Imagick $original, Imagick $mask): Imagick
     {
         $cutout = clone $original;
+        $this->grader->grade($cutout);
         $cutout->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
         $cutout->compositeImage($mask, Imagick::COMPOSITE_COPYOPACITY, 0, 0);
 

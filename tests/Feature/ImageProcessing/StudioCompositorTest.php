@@ -5,6 +5,7 @@ use App\Services\ImageProcessing\Contracts\ShadowGenerator;
 use App\Services\ImageProcessing\Providers\FakeShadowGenerator;
 use App\Services\ImageProcessing\Providers\ImagickShadowGenerator;
 use App\Services\ImageProcessing\StudioCompositor;
+use App\Services\ImageProcessing\VehicleToneGrader;
 
 /**
  * A black mask with a white rectangle where the "vehicle" is.
@@ -31,6 +32,19 @@ function readImage(string $binary): Imagick
 }
 
 /**
+ * The color a vehicle pixel of the given color gets after the studio grade.
+ *
+ * @return array{0: int, 1: int, 2: int}
+ */
+function gradedColor(string $color): array
+{
+    $pixel = readImage(solidImage(4, 4, $color, 'png'));
+    app(VehicleToneGrader::class)->grade($pixel);
+
+    return rgbAt($pixel, 1, 1);
+}
+
+/**
  * @return array{0: int, 1: int, 2: int}
  */
 function rgbAt(Imagick $image, int $x, int $y): array
@@ -40,7 +54,7 @@ function rgbAt(Imagick $image, int $x, int $y): array
     return [$color['r'], $color['g'], $color['b']];
 }
 
-test('the vehicle pixels come from the original and the rest from the scene', function () {
+test('the vehicle pixels are the original ones after the uniform studio grade, the rest comes from the scene', function () {
     $result = app(StudioCompositor::class)->compose(
         readImage(solidImage(400, 300, 'rgb(200,30,40)', 'png')),
         rectangleMask(400, 300, 100, 100, 299, 199),
@@ -48,7 +62,7 @@ test('the vehicle pixels come from the original and the rest from the scene', fu
         floorLine: 0.84,
     );
 
-    expect(rgbAt($result['image'], 120, 120))->toBe([200, 30, 40])
+    expect(rgbAt($result['image'], 120, 120))->toBe(gradedColor('rgb(200,30,40)'))
         ->and(rgbAt($result['image'], 5, 5))->toBe([120, 120, 120]);
 });
 
@@ -99,7 +113,7 @@ test('the vehicle keeps its colors on a grayscale scene', function () {
         floorLine: 0.84,
     );
 
-    expect(rgbAt($result['image'], 120, 120))->toBe([200, 30, 40]);
+    expect(rgbAt($result['image'], 120, 120))->toBe(gradedColor('rgb(200,30,40)'));
 });
 
 test('shadows and reflection never change a single vehicle pixel', function () {
@@ -108,7 +122,7 @@ test('shadows and reflection never change a single vehicle pixel', function () {
     $original->newPseudoImage(400, 300, 'plasma:fractal');
     $original->setImageFormat('png');
 
-    $compose = fn (ShadowGenerator $shadows) => (new StudioCompositor($shadows))->compose(
+    $compose = fn (ShadowGenerator $shadows) => (new StudioCompositor($shadows, new VehicleToneGrader))->compose(
         clone $original,
         rectangleMask(400, 300, 100, 100, 299, 199),
         readImage(solidImage(240, 180, 'rgb(230,230,230)')),
@@ -130,7 +144,7 @@ test('shadows and reflection never change a single vehicle pixel', function () {
 });
 
 test('the vehicle gets a shadow on the floor right below it', function () {
-    $result = (new StudioCompositor(new ImagickShadowGenerator))->compose(
+    $result = (new StudioCompositor(new ImagickShadowGenerator, new VehicleToneGrader))->compose(
         readImage(solidImage(400, 300, 'rgb(200,30,40)', 'png')),
         rectangleMask(400, 300, 100, 100, 299, 199),
         readImage(solidImage(240, 180, 'rgb(230,230,230)')),
@@ -141,4 +155,12 @@ test('the vehicle gets a shadow on the floor right below it', function () {
 
     expect($floorBelowVehicle[0])->toBeLessThan(220)
         ->and(rgbAt($result['image'], 5, 5))->toBe([230, 230, 230]);
+});
+
+test('the studio grade tones down colored reflections without inverting or flattening them', function () {
+    [$red, $green, $blue] = gradedColor('rgb(60,110,200)');
+
+    expect($blue - $red)->toBeLessThan(200 - 60)
+        ->and($blue)->toBeGreaterThan($green)
+        ->and($green)->toBeGreaterThan($red);
 });
