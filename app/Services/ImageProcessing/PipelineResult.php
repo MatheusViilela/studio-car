@@ -7,7 +7,7 @@ final readonly class PipelineResult
     /**
      * @param  string  $image  Studio JPEG binary.
      * @param  string  $thumbnail  Small JPEG binary of the studio image.
-     * @param  string  $mask  Grayscale PNG binary used to cut the vehicle.
+     * @param  string|null  $mask  Grayscale PNG binary used to cut the vehicle; null for interior shots.
      * @param  array{scale: float, x: int, y: int, width: int, height: int}  $transform  How the original was placed on the scene.
      * @param  string|null  $provider  Who segmented the vehicle; null when an earlier mask was reused.
      * @param  int  $costCents  Cost of the segmentation.
@@ -16,7 +16,7 @@ final readonly class PipelineResult
     public function __construct(
         public string $image,
         public string $thumbnail,
-        public string $mask,
+        public ?string $mask,
         public array $transform,
         public ?string $provider,
         public int $costCents,

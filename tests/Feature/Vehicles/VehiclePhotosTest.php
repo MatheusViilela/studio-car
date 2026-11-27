@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PhotoKind;
 use App\Enums\VehicleStatus;
 use App\Livewire\Vehicles\VehiclePhotos;
 use App\Models\Background;
@@ -185,4 +186,43 @@ test('a photo of another company cannot be opened in the viewer', function () {
         ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
         ->call('showPhoto', $otherPhoto->id)
         ->assertNotFound();
+});
+
+test('a photo can be marked as an interior shot', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $photo = VehiclePhoto::factory()->for($vehicle)->prepared()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('changePhotoKind', $photo->id, 'interior')
+        ->assertSee('Interior');
+
+    expect($photo->refresh()->kind)->toBe(PhotoKind::Interior);
+});
+
+test('photos cannot be marked while the vehicle is in the studio', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $vehicle->forceFill(['status' => VehicleStatus::Processing])->save();
+    $photo = VehiclePhoto::factory()->for($vehicle)->prepared()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('changePhotoKind', $photo->id, 'interior');
+
+    expect($photo->refresh()->kind)->toBe(PhotoKind::Exterior);
+});
+
+test('a photo of another vehicle cannot be marked', function () {
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $otherPhoto = VehiclePhoto::factory()->prepared()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('changePhotoKind', $otherPhoto->id, 'interior')
+        ->assertNotFound();
+
+    expect($otherPhoto->refresh()->kind)->toBe(PhotoKind::Exterior);
 });

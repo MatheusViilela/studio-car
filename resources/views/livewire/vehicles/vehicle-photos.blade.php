@@ -117,6 +117,35 @@
                     @if ($loop->first)
                         <flux:badge size="sm" class="absolute start-2 top-2">Capa</flux:badge>
                     @endif
+
+                    @if ($photo->isInterior())
+                        <flux:badge size="sm" icon="eye" class="pointer-events-none absolute start-2 bottom-2">Interior</flux:badge>
+                    @endif
+
+                    @can('update', $vehicle)
+                        @if ($photo->isPrepared() && ! $this->isProcessing)
+                            <div wire:sort:ignore class="absolute end-2 top-2 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 max-sm:opacity-100">
+                                <flux:dropdown position="bottom" align="end">
+                                    <flux:button size="xs" icon="ellipsis-horizontal" class="bg-white/90! backdrop-blur dark:bg-zinc-900/90!" aria-label="Opções da foto" />
+
+                                    <flux:menu>
+                                        <flux:menu.item
+                                            :icon="$photo->isInterior() ? null : 'check'"
+                                            wire:click="changePhotoKind({{ $photo->id }}, 'exterior')"
+                                        >
+                                            Foto externa (vai para o estúdio)
+                                        </flux:menu.item>
+                                        <flux:menu.item
+                                            :icon="$photo->isInterior() ? 'check' : null"
+                                            wire:click="changePhotoKind({{ $photo->id }}, 'interior')"
+                                        >
+                                            Foto do interior (só luz e cor)
+                                        </flux:menu.item>
+                                    </flux:menu>
+                                </flux:dropdown>
+                            </div>
+                        @endif
+                    @endcan
                 </div>
             @endforeach
         </div>
@@ -176,7 +205,7 @@
         </flux:modal>
 
         @if ($this->photos->count() > 1)
-            <flux:text class="text-sm">Arraste as fotos para mudar a ordem. A primeira é a capa do anúncio.</flux:text>
+            <flux:text class="text-sm">Arraste as fotos para mudar a ordem. A primeira é a capa do anúncio. Fotos do interior: marque no menu de cada foto.</flux:text>
         @endif
     @endcan
 </section>

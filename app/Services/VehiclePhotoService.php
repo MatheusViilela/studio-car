@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\PhotoKind;
 use App\Enums\PhotoStatus;
+use App\Enums\VehicleStatus;
 use App\Jobs\PrepareVehiclePhoto;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
@@ -84,6 +86,19 @@ class VehiclePhotoService
                 VehiclePhoto::whereKey($id)->update(['position' => $index]);
             }
         });
+    }
+
+    /**
+     * Mark a photo as an exterior or interior shot. It takes effect the next
+     * time the vehicle is processed.
+     */
+    public function changeKind(VehiclePhoto $photo, PhotoKind $kind): void
+    {
+        if ($photo->vehicle->status === VehicleStatus::Processing) {
+            throw new InvalidArgumentException('Photos cannot change while the vehicle is being processed.');
+        }
+
+        $photo->forceFill(['kind' => $kind])->save();
     }
 
     /**

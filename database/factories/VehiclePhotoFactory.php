@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\PhotoKind;
 use App\Enums\PhotoStatus;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
@@ -57,5 +58,13 @@ class VehiclePhotoFactory extends Factory
             'cost_cents' => 0,
             'processed_at' => now(),
         ]);
+    }
+
+    /**
+     * Indicate that the photo shows the inside of the vehicle.
+     */
+    public function interior(): static
+    {
+        return $this->state(fn () => ['kind' => PhotoKind::Interior]);
     }
 }

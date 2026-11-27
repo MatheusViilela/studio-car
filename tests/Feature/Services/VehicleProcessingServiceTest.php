@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PhotoKind;
 use App\Enums\PhotoStatus;
 use App\Enums\VehicleStatus;
 use App\Exceptions\PlanLimitReached;
@@ -169,6 +170,27 @@ test('the ai integration is recorded with its cost, also when the mask is reused
     expect($photo->refresh())
         ->provider->toBe('fake+openai')
         ->cost_cents->toBe(6);
+});
+
+test('an interior shot only gets its light and color improved, without paid services', function () {
+    [$photo] = photoReadyForStudio();
+    $photo->forceFill(['kind' => PhotoKind::Interior])->save();
+    $this->mock(Segmenter::class)->shouldNotReceive('segment');
+    $this->mock(SceneIntegrator::class)->shouldNotReceive('integrate');
+
+    app(VehicleProcessingService::class)->processPhoto($photo);
+
+    $photo->refresh();
+    $studio = new Imagick;
+    $studio->readImageBlob((string) Storage::disk(config('media.disk'))->get((string) $photo->processed_path));
+
+    expect($photo)
+        ->status->toBe(PhotoStatus::Done)
+        ->mask_path->toBeNull()
+        ->provider->toBeNull()
+        ->cost_cents->toBe(0)
+        ->transform->toEqual(['scale' => 1, 'x' => 0, 'y' => 0, 'width' => 400, 'height' => 300])
+        ->and([$studio->getImageWidth(), $studio->getImageHeight()])->toBe([400, 300]);
 });
 
 test('finishing the batch marks the vehicle as ready', function () {

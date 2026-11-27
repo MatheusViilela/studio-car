@@ -74,14 +74,7 @@ class ImagePipeline
             $this->logoStamper->stamp($image, $logo);
         }
 
-        $image->setImageFormat('jpeg');
-        $image->setImageCompressionQuality(90);
-        $studio = $image->getImageBlob();
-
-        $image->thumbnailImage(config('media.thumbnail_width'), 0);
-        $image->setImageCompressionQuality(80);
-        $thumbnail = $image->getImageBlob();
-        $image->clear();
+        [$studio, $thumbnail] = $this->encode($image);
 
         return new PipelineResult(
             image: $studio,
@@ -93,6 +86,76 @@ class ImagePipeline
             integrationProvider: $integration?->provider,
             integrationCostCents: $integration->costCents ?? 0,
         );
+    }
+
+    /**
+     * An interior shot: no vehicle to cut out and no scene, only a gentle
+     * light and color improvement and the dealership logo. No paid service is
+     * called. The transform maps the original onto the result, for the slider.
+     *
+     * @param  string  $original  JPEG binary of the upright original.
+     * @param  string|null  $logo  The dealership logo binary, stamped on the result when given.
+     */
+    public function processInterior(string $original, ?string $logo = null): PipelineResult
+    {
+        $image = $this->read($original);
+        $originalWidth = $image->getImageWidth();
+
+        $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $image->setImageType(Imagick::IMGTYPE_TRUECOLOR);
+
+        // Never enlarged: only big phone photos are brought down to the studio size.
+        $maxWidth = config('media.studio_width');
+        $maxHeight = config('media.studio_height');
+        if ($image->getImageWidth() > $maxWidth || $image->getImageHeight() > $maxHeight) {
+            $image->resizeImage($maxWidth, $maxHeight, Imagick::FILTER_LANCZOS, 1, true);
+        }
+
+        $pixels = $image->getImageWidth() * $image->getImageHeight();
+        $image->contrastStretchImage($pixels * 0.005, $pixels * 0.995);
+        $image->unsharpMaskImage(0, 1, 0.4, 0.02);
+
+        if ($logo !== null) {
+            $this->logoStamper->stamp($image, $logo);
+        }
+
+        $transform = [
+            'scale' => round($image->getImageWidth() / $originalWidth, 6),
+            'x' => 0,
+            'y' => 0,
+            'width' => $image->getImageWidth(),
+            'height' => $image->getImageHeight(),
+        ];
+
+        [$studio, $thumbnail] = $this->encode($image);
+
+        return new PipelineResult(
+            image: $studio,
+            thumbnail: $thumbnail,
+            mask: null,
+            transform: $transform,
+            provider: null,
+            costCents: 0,
+        );
+    }
+
+    /**
+     * The final JPEG and its thumbnail. The image is cleared afterwards.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function encode(Imagick $image): array
+    {
+        $image->setImageFormat('jpeg');
+        $image->setImageCompressionQuality(90);
+        $studio = $image->getImageBlob();
+
+        $image->thumbnailImage(config('media.thumbnail_width'), 0);
+        $image->setImageCompressionQuality(80);
+        $thumbnail = $image->getImageBlob();
+        $image->clear();
+
+        return [$studio, $thumbnail];
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Vehicles;
 
+use App\Enums\PhotoKind;
 use App\Enums\PhotoStatus;
 use App\Enums\VehicleStatus;
 use App\Exceptions\PlanLimitReached;
@@ -14,6 +15,7 @@ use App\Services\VehicleProcessingService;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -192,6 +194,27 @@ class VehiclePhotos extends Component
         unset($this->photos);
 
         $this->dispatch('photos-stored', count: count($stored));
+    }
+
+    public function changePhotoKind(VehiclePhotoService $vehiclePhotoService, int $photoId, string $kind): void
+    {
+        $this->authorize('update', $this->vehicle);
+
+        $photo = $this->vehicle->photos()->findOrFail($photoId);
+
+        try {
+            $vehiclePhotoService->changeKind($photo, PhotoKind::from($kind));
+        } catch (InvalidArgumentException) {
+            Flux::toast(variant: 'danger', text: 'Espere o processamento terminar para mudar as fotos.');
+
+            return;
+        }
+
+        unset($this->photos);
+
+        Flux::toast(text: $photo->isInterior()
+            ? 'Foto marcada como interior. Ela ganha só ajuste de luz e cor ao processar.'
+            : 'Foto marcada como externa. Ela vai para o estúdio ao processar.');
     }
 
     public function movePhoto(VehiclePhotoService $vehiclePhotoService, int $photoId, int $position): void

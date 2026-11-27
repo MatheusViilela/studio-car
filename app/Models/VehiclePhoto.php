@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PhotoKind;
 use App\Enums\PhotoStatus;
 use App\Models\Concerns\BelongsToCompany;
 use Database\Factories\VehiclePhotoFactory;
@@ -36,6 +37,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int|null $width
  * @property int|null $height
  * @property PhotoStatus $status
+ * @property PhotoKind $kind
  * @property int $position
  * @property string|null $error_message
  * @property string|null $provider
@@ -56,6 +58,7 @@ class VehiclePhoto extends Model
      */
     protected $attributes = [
         'status' => 'pending',
+        'kind' => 'exterior',
     ];
 
     /**
@@ -67,6 +70,7 @@ class VehiclePhoto extends Model
     {
         return [
             'status' => PhotoStatus::class,
+            'kind' => PhotoKind::class,
             'width' => 'integer',
             'height' => 'integer',
             'position' => 'integer',
@@ -100,6 +104,11 @@ class VehiclePhoto extends Model
     public function originalUrl(): ?string
     {
         return $this->temporaryUrl($this->original_path);
+    }
+
+    public function isInterior(): bool
+    {
+        return $this->kind === PhotoKind::Interior;
     }
 
     public function isProcessed(): bool
