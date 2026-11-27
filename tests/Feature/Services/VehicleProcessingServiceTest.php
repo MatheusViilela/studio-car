@@ -172,10 +172,9 @@ test('the ai integration is recorded with its cost, also when the mask is reused
         ->cost_cents->toBe(6);
 });
 
-test('an interior shot only gets its light and color improved, without paid services', function () {
+test('an interior shot keeps the cabin in place and shows the studio through the glass, without the ai', function () {
     [$photo] = photoReadyForStudio();
     $photo->forceFill(['kind' => PhotoKind::Interior])->save();
-    $this->mock(Segmenter::class)->shouldNotReceive('segment');
     $this->mock(SceneIntegrator::class)->shouldNotReceive('integrate');
 
     app(VehicleProcessingService::class)->processPhoto($photo);
@@ -183,14 +182,18 @@ test('an interior shot only gets its light and color improved, without paid serv
     $photo->refresh();
     $studio = new Imagick;
     $studio->readImageBlob((string) Storage::disk(config('media.disk'))->get((string) $photo->processed_path));
+    $cabin = $studio->getImagePixelColor(200, 170)->getColor();
+    $glass = $studio->getImagePixelColor(10, 10)->getColor();
 
     expect($photo)
         ->status->toBe(PhotoStatus::Done)
-        ->mask_path->toBeNull()
-        ->provider->toBeNull()
-        ->cost_cents->toBe(0)
+        ->mask_path->not->toBeNull()
+        ->provider->toBe('fake')
         ->transform->toEqual(['scale' => 1, 'x' => 0, 'y' => 0, 'width' => 400, 'height' => 300])
-        ->and([$studio->getImageWidth(), $studio->getImageHeight()])->toBe([400, 300]);
+        ->and([$studio->getImageWidth(), $studio->getImageHeight()])->toBe([400, 300])
+        ->and($cabin['r'])->toBeGreaterThan(150)
+        ->and($cabin['g'])->toBeLessThan(80)
+        ->and(abs($glass['r'] - $glass['g']))->toBeLessThan(10);
 });
 
 test('finishing the batch marks the vehicle as ready', function () {

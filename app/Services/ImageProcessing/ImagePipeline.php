@@ -89,42 +89,65 @@ class ImagePipeline
     }
 
     /**
-     * An interior shot: no vehicle to cut out and no scene, only a gentle
-     * light and color improvement and the dealership logo. No paid service is
-     * called. The transform maps the original onto the result, for the slider.
+     * An interior shot: the cabin stays exactly where it is and the studio
+     * shows through the glass, slightly out of focus like a view from inside.
+     * The segmentation separates the cabin from what is seen through the
+     * windows; the AI integration is not used. The transform maps the
+     * original onto the result, for the slider.
      *
      * @param  string  $original  JPEG binary of the upright original.
+     * @param  string|null  $mask  A mask from an earlier run of the same photo; reusing it saves a paid segmentation.
+     * @param  string  $background  Scene image binary.
      * @param  string|null  $logo  The dealership logo binary, stamped on the result when given.
      */
-    public function processInterior(string $original, ?string $logo = null): PipelineResult
+    public function processInterior(string $original, ?string $mask, string $background, ?string $logo = null): PipelineResult
     {
-        $image = $this->read($original);
-        $originalWidth = $image->getImageWidth();
+        $segmentation = $mask === null ? $this->segmenter->segment($original) : null;
+        $mask ??= $segmentation?->mask;
 
-        $image->transformImageColorspace(Imagick::COLORSPACE_SRGB);
-        $image->setImageType(Imagick::IMGTYPE_TRUECOLOR);
+        $cabin = $this->read($original);
+        $originalWidth = $cabin->getImageWidth();
+        $cabin->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $cabin->setImageType(Imagick::IMGTYPE_TRUECOLOR);
 
         // Never enlarged: only big phone photos are brought down to the studio size.
         $maxWidth = config('media.studio_width');
         $maxHeight = config('media.studio_height');
-        if ($image->getImageWidth() > $maxWidth || $image->getImageHeight() > $maxHeight) {
-            $image->resizeImage($maxWidth, $maxHeight, Imagick::FILTER_LANCZOS, 1, true);
+        if ($cabin->getImageWidth() > $maxWidth || $cabin->getImageHeight() > $maxHeight) {
+            $cabin->resizeImage($maxWidth, $maxHeight, Imagick::FILTER_LANCZOS, 1, true);
         }
 
-        $pixels = $image->getImageWidth() * $image->getImageHeight();
-        $image->contrastStretchImage($pixels * 0.005, $pixels * 0.995);
-        $image->unsharpMaskImage(0, 1, 0.4, 0.02);
+        $width = $cabin->getImageWidth();
+        $height = $cabin->getImageHeight();
+
+        // The same uniform light and color improvement on every cabin pixel.
+        $pixels = $width * $height;
+        $cabin->contrastStretchImage($pixels * 0.005, $pixels * 0.995);
+        $cabin->unsharpMaskImage(0, 1, 0.4, 0.02);
+
+        $cabinMask = $this->read((string) $mask);
+        $cabinMask->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
+        $cabinMask->transformImageColorspace(Imagick::COLORSPACE_GRAY);
+        $cabinMask->resizeImage($width, $height, Imagick::FILTER_TRIANGLE, 1);
+
+        $cabin->setImageAlphaChannel(Imagick::ALPHACHANNEL_SET);
+        $cabin->compositeImage($cabinMask, Imagick::COMPOSITE_COPYOPACITY, 0, 0);
+
+        $image = $this->throughTheGlass($this->read($background), $width, $height);
+        $image->compositeImage($cabin, Imagick::COMPOSITE_OVER, 0, 0);
+        $cabin->clear();
+        $cabinMask->clear();
 
         if ($logo !== null) {
             $this->logoStamper->stamp($image, $logo);
         }
 
         $transform = [
-            'scale' => round($image->getImageWidth() / $originalWidth, 6),
+            'scale' => round($width / $originalWidth, 6),
             'x' => 0,
             'y' => 0,
-            'width' => $image->getImageWidth(),
-            'height' => $image->getImageHeight(),
+            'width' => $width,
+            'height' => $height,
         ];
 
         [$studio, $thumbnail] = $this->encode($image);
@@ -132,11 +155,39 @@ class ImagePipeline
         return new PipelineResult(
             image: $studio,
             thumbnail: $thumbnail,
-            mask: null,
+            mask: (string) $mask,
             transform: $transform,
-            provider: null,
-            costCents: 0,
+            provider: $segmentation?->provider,
+            costCents: $segmentation->costCents ?? 0,
         );
+    }
+
+    /**
+     * The scene as seen from inside the car: covering the whole photo,
+     * centered, and softly out of focus.
+     */
+    private function throughTheGlass(Imagick $scene, int $width, int $height): Imagick
+    {
+        $scene->transformImageColorspace(Imagick::COLORSPACE_SRGB);
+        $scene->setImageType(Imagick::IMGTYPE_TRUECOLOR);
+
+        $scale = max($width / $scene->getImageWidth(), $height / $scene->getImageHeight());
+        $scene->resizeImage(
+            (int) ceil($scene->getImageWidth() * $scale),
+            (int) ceil($scene->getImageHeight() * $scale),
+            Imagick::FILTER_LANCZOS,
+            1,
+        );
+        $scene->cropImage(
+            $width,
+            $height,
+            intdiv($scene->getImageWidth() - $width, 2),
+            intdiv($scene->getImageHeight() - $height, 2),
+        );
+        $scene->setImagePage(0, 0, 0, 0);
+        $scene->blurImage(0, max(1, $width / 250));
+
+        return $scene;
     }
 
     /**

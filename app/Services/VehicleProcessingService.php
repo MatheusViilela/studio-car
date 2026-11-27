@@ -97,27 +97,21 @@ class VehicleProcessingService
     {
         $disk = $this->disk();
         $original = (string) $disk->get((string) $photo->original_path);
+        $mask = $photo->mask_path !== null && $disk->exists($photo->mask_path) ? $disk->get($photo->mask_path) : null;
+        $background = Background::withoutGlobalScopes()->findOrFail($photo->background_id);
 
-        if ($photo->isInterior()) {
-            $result = $this->pipeline->processInterior($original, $this->logo($photo));
-        } else {
-            $background = Background::withoutGlobalScopes()->findOrFail($photo->background_id);
-
-            $result = $this->pipeline->process(
+        $result = $photo->isInterior()
+            ? $this->pipeline->processInterior($original, $mask, (string) $disk->get($background->image_path), $this->logo($photo))
+            : $this->pipeline->process(
                 original: $original,
-                mask: $photo->mask_path !== null && $disk->exists($photo->mask_path) ? $disk->get($photo->mask_path) : null,
+                mask: $mask,
                 background: (string) $disk->get($background->image_path),
                 floorLine: $background->floor_line,
                 logo: $this->logo($photo),
             );
-        }
 
-        $maskPath = $photo->mask_path;
-
-        if ($result->mask !== null) {
-            $maskPath = $this->derivedPath($photo, 'mask', 'png');
-            $disk->put($maskPath, $result->mask);
-        }
+        $maskPath = $this->derivedPath($photo, 'mask', 'png');
+        $disk->put($maskPath, $result->mask);
 
         $processedPath = $this->derivedPath($photo, 'processed', 'jpg');
         $processedThumbnailPath = $this->derivedPath($photo, 'processed-thumbnail', 'jpg');
@@ -131,7 +125,7 @@ class VehicleProcessingService
             'processed_path' => $processedPath,
             'processed_thumbnail_path' => $processedThumbnailPath,
             'transform' => $result->transform,
-            'provider' => $photo->isInterior() ? null : $this->providers($photo, $result),
+            'provider' => $this->providers($photo, $result),
             'cost_cents' => $result->costCents + $result->integrationCostCents,
             'processed_at' => now(),
             'error_message' => null,
