@@ -10,9 +10,11 @@ use Imagick;
 use RuntimeException;
 
 /**
- * OpenAI image editing with two inputs: the yard photo (image 1) and the
- * empty studio (image 2). The prompts put vehicle fidelity first, then the
- * perspective and the lighting of a real studio shot.
+ * OpenAI image editing with two inputs: the yard photo (image 1), which is
+ * the photo being edited, and the empty studio (image 2), used only as a
+ * reference. The prompts treat the job as a background replacement: the
+ * vehicle keeps its position, size, angle and light, and only the
+ * surroundings become the studio.
  */
 class OpenAiStudioComposer implements StudioComposer
 {
@@ -22,61 +24,64 @@ class OpenAiStudioComposer implements StudioComposer
     private const INPUT_WIDTH = 1600;
 
     private const EXTERIOR_PROMPT = <<<'PROMPT'
-        You are a professional automotive photographer and retoucher preparing a listing photo for a car dealership.
+        This is a background replacement edit of a real photograph, not the creation of a new image.
 
         INPUTS
-        - Image 1: a real vehicle for sale, photographed outdoors in a dealership yard.
-        - Image 2: an empty photography studio.
+        - Image 1: the photograph to edit. A real vehicle for sale, photographed outdoors in a dealership yard.
+        - Image 2: reference only. An empty photography studio whose look must replace the yard.
 
         TASK
-        Create one photorealistic photograph of the exact vehicle from Image 1 standing inside the studio from Image 2, as if a professional had photographed it there with the same camera position and lens used in Image 1.
+        Edit Image 1 so the vehicle appears to have been photographed inside the studio from Image 2. The camera did not move and the vehicle did not move: only the surroundings change.
 
-        1. VEHICLE FIDELITY (highest priority: this is a real car being sold, buyers will see it in person)
-        - The vehicle must be identical to Image 1: same make, model, generation and trim; same body shape and proportions; same paint color, shade and finish; same wheels, rims, tires and center caps; same grille, badges and emblems; same headlights, taillights and fog lights; same mirrors, roof rails, antenna, trim and moldings; same window tint; same license plate, plate frame and any dealership plate; same stickers on the glass.
-        - Keep every scratch, dent, chip, dirt mark and imperfection exactly where it is. Do not repair, clean, polish, restyle or beautify anything.
-        - Keep the exact viewing angle of the vehicle: same side, same rotation, same height of view, same lens perspective. Do not rotate, mirror, stretch or re-pose it.
-        - Do not add, remove or redesign any part, accessory, text or detail.
+        1. VEHICLE FIDELITY (highest priority: this is a real car being sold and buyers will compare it in person)
+        - Preserve the vehicle from Image 1 exactly as photographed, as if every vehicle pixel were copied unchanged. Do not regenerate, redraw, re-render, reinterpret or "improve" the vehicle in any way.
+        - Keep the vehicle at the same position, size, angle and framing it has in Image 1. Do not move, scale, rotate, mirror, stretch, re-pose or re-center it.
+        - Keep the same body shape, proportions and panel gaps; the same paint color, shade, finish and the reflections and highlights already on it; the same wheels, rim design, spoke count, tires and center caps; the same grille, badges, emblems and lettering; the same headlights, taillights and fog lights; the same mirrors, antenna, roof rails, trim, moldings and window tint.
+        - The license plate, plate frame and any sticker keep exactly the same characters, colors and position. Do not invent or correct any text.
+        - Keep every scratch, dent, chip, dust and dirt mark and imperfection exactly where it is. Do not repair, clean, polish, restyle or beautify anything.
+        - Do not relight the vehicle: no new highlights, shadows or color changes on the body, glass or wheels. If the lighting differs, adapt the studio to the vehicle, never the vehicle to the studio.
+        - Do not add, remove or redesign any part, accessory or detail.
 
         2. REMOVE THE YARD
-        - Remove everything that is not the vehicle: ground, sky, buildings, trees, poles, people and other cars, including what is visible through the vehicle windows. Through the glass, show the studio instead.
+        - Replace everything that is not the vehicle: ground, sky, buildings, trees, poles, people and other cars, including what is seen through the vehicle windows, where the studio must show instead.
 
-        3. SCENE AND PERSPECTIVE
-        - Use the studio from Image 2: same walls, floor material, ceiling lights and color palette.
-        - Re-frame the studio so its perspective matches Image 1: the horizon height and the vanishing lines of the floor and walls must agree with the camera height and angle of the vehicle photo. The vehicle must look photographed in that room, not pasted on it.
-        - The vehicle stands on the studio floor, centered in the frame, with every visible tire touching the floor, at a natural scale for the room. Show the whole vehicle with comfortable empty space around it; never crop it.
+        3. STUDIO AND PERSPECTIVE
+        - Recreate the studio from Image 2 around the vehicle: same wall, floor material, ceiling lights and color palette.
+        - Build the room in the perspective of Image 1: the horizon height and the vanishing lines of the floor and walls must agree with the camera height and angle at which the vehicle was photographed, so it looks photographed in that room, not pasted on it.
+        - The floor meets every visible tire exactly where the tire touches the ground in Image 1.
 
-        4. LIGHT AND INTEGRATION
-        - The vehicle is lit by the soft studio lights of Image 2. Add soft contact shadows under each tire, a darker ambient-occlusion shadow under the body, and a subtle reflection on the floor consistent with its finish.
-        - Reflections of the outdoor environment on the paint and glass may become soft studio reflections, but the paint color, finish and body lines must not change.
-        - No halos, cut-out edges, color fringes or lighting mismatch between the vehicle and the room.
+        4. INTEGRATION (only outside the vehicle)
+        - Add soft contact shadows under each tire, a darker ambient-occlusion shadow on the floor under the body and a subtle reflection of the vehicle on the floor.
+        - Clean, natural edges between the vehicle and the room: no halos, outlines, color fringes or leftovers of the yard.
 
         OUTPUT
-        One sharp, photorealistic, high-end studio photograph in landscape orientation. No text, watermarks, logos, people, props or additional vehicles.
+        The edited photograph with the same framing as Image 1. Photorealistic, sharp, high-end dealership studio photo. No text, watermarks, logos, people, props or additional vehicles added.
         PROMPT;
 
     private const INTERIOR_PROMPT = <<<'PROMPT'
-        You are a professional automotive photographer and retoucher preparing a listing photo for a car dealership.
+        This is an edit of a real photograph, not the creation of a new image.
 
         INPUTS
-        - Image 1: the interior (cabin) of a real vehicle for sale, photographed in a dealership yard.
-        - Image 2: an empty photography studio.
+        - Image 1: the photograph to edit. The interior (cabin) of a real vehicle for sale, photographed in a dealership yard.
+        - Image 2: reference only. An empty photography studio.
 
         TASK
-        Create one photorealistic photograph of the exact cabin from Image 1, as if the vehicle were parked inside the studio from Image 2 when the photo was taken.
+        Edit Image 1 so the vehicle appears to have been parked inside the studio from Image 2 when the photo was taken. The camera did not move: only what is seen through the glass changes.
 
         1. CABIN FIDELITY (highest priority: this is a real car being sold)
-        - Keep the framing, camera angle and lens perspective of Image 1 exactly.
-        - Keep every element of the cabin identical: dashboard, steering wheel, instrument cluster, screens, buttons, vents, gear lever, pedals, seats, upholstery, stitching, door panels, headliner, pillars, mirrors and trim. Keep their colors, materials, wear, stains and imperfections. Do not repair, clean, restyle or beautify anything.
-        - Keep any sticker or text on the glass exactly as it is.
+        - Preserve the cabin from Image 1 exactly as photographed, as if every cabin pixel were copied unchanged. Do not regenerate, redraw, reinterpret or "improve" it.
+        - Keep the same framing, camera angle and lens perspective.
+        - Keep every element identical: dashboard, steering wheel, instrument cluster, screens and what they display, buttons, vents, gear lever, pedals, seats, upholstery, stitching, door panels, headliner, pillars, mirrors and trim, with their colors, materials, wear, stains and imperfections. Do not repair, clean, restyle or beautify anything.
+        - Keep any sticker or text on the glass with exactly the same characters and position.
 
         2. THE VIEW THROUGH THE GLASS
-        - Replace everything seen through the windshield and every window (ground, sky, buildings, trees, other cars) with the studio from Image 2, seen from inside the car: matching perspective for the camera position, slightly out of focus because the camera focuses on the cabin.
+        - Replace only what is seen through the windshield and every window (ground, sky, buildings, trees, other cars) with the studio from Image 2, seen from inside the car in a perspective that matches the camera position, slightly out of focus because the camera focuses on the cabin.
 
         3. LIGHT
-        - Adjust the light entering the cabin so it matches the soft studio lighting of Image 2: no hard sunlight patches or outdoor color casts. Do not change the colors of the materials.
+        - Soften hard sunlight patches that come through the glass so the light matches a soft studio, without changing the colors of the materials.
 
         OUTPUT
-        One sharp, photorealistic, high-end dealership interior photograph with the same framing as Image 1. No text, watermarks, logos, people or props added.
+        The edited photograph with the same framing as Image 1. Photorealistic and sharp. No text, watermarks, logos, people or props added.
         PROMPT;
 
     public function __construct(
