@@ -50,6 +50,7 @@ return [
         'image_model' => env('OPENAI_IMAGE_MODEL', 'gpt-image-2'),
         'image_quality' => env('OPENAI_IMAGE_QUALITY', 'medium'),
         'image_cost_cents' => (int) env('OPENAI_IMAGE_COST_CENTS', 6),
+        'text_model' => env('OPENAI_TEXT_MODEL', 'gpt-5.4-mini'),
     ],
 
     'slack' => [

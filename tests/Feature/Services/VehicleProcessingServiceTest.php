@@ -6,13 +6,13 @@ use App\Enums\VehicleStatus;
 use App\Exceptions\PlanLimitReached;
 use App\Jobs\ProcessVehiclePhoto;
 use App\Models\Background;
+use App\Models\Company;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Services\ImageProcessing\Contracts\SceneIntegrator;
 use App\Services\ImageProcessing\Contracts\Segmenter;
 use App\Services\ImageProcessing\Contracts\StudioComposer;
 use App\Services\ImageProcessing\Integration;
-use App\Services\PlanLimitService;
 use App\Services\VehicleProcessingService;
 use Illuminate\Bus\PendingBatch;
 use Illuminate\Support\Facades\Bus;
@@ -41,7 +41,7 @@ function photoReadyForStudio(): array
 
 test('processing queues one job per prepared photo in a single batch', function () {
     Bus::fake();
-    $vehicle = Vehicle::factory()->create();
+    $vehicle = Vehicle::factory()->for(Company::factory()->onTrial())->create();
     $prepared = VehiclePhoto::factory()->prepared()->count(2)->for($vehicle)->create();
     $stillPreparing = VehiclePhoto::factory()->for($vehicle)->create();
     $background = Background::factory()->create();
@@ -59,14 +59,13 @@ test('processing queues one job per prepared photo in a single batch', function 
         && $batch->jobs->every(fn ($job) => $job instanceof ProcessVehiclePhoto));
 });
 
-test('processing is refused when the plan limit is reached', function () {
+test('processing is refused without a plan or test photos left', function () {
     Bus::fake();
     $vehicle = Vehicle::factory()->create();
     VehiclePhoto::factory()->prepared()->for($vehicle)->create();
-    $this->mock(PlanLimitService::class)->shouldReceive('canProcess')->andReturnFalse();
 
     expect(fn () => app(VehicleProcessingService::class)->start($vehicle, Background::factory()->create()))
-        ->toThrow(PlanLimitReached::class);
+        ->toThrow(PlanLimitReached::class, 'Assine um plano para levar as fotos ao estúdio.');
 
     expect($vehicle->refresh()->status)->toBe(VehicleStatus::Draft);
     Bus::assertNothingBatched();

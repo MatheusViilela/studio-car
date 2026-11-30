@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\UserRole;
 use App\Models\Background;
 use App\Models\Company;
+use App\Models\TrialInvitation;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -15,17 +16,28 @@ use RuntimeException;
 
 class CompanyService
 {
+    public function __construct(private TrialInvitationService $invitations) {}
+
     /**
-     * Create a new company together with the user who owns it.
+     * Create a new company together with the user who owns it. A company
+     * that comes from a test invitation gets the test photos; any other must
+     * subscribe before processing.
      *
      * @param  array{company_name: string, name: string, email: string, password: string}  $data
+     *
+     * @throws InvalidArgumentException When the invitation can no longer be used.
      */
-    public function register(array $data): User
+    public function register(array $data, ?TrialInvitation $invitation = null): User
     {
-        return DB::transaction(function () use ($data): User {
+        return DB::transaction(function () use ($data, $invitation): User {
             $company = Company::create([
                 'name' => $data['company_name'],
             ]);
+
+            if ($invitation !== null) {
+                $this->invitations->redeem($invitation, $company);
+                $company->forceFill(['trial_photos' => config('plans.trial_photos')])->save();
+            }
 
             $user = $company->users()->create([
                 'name' => $data['name'],

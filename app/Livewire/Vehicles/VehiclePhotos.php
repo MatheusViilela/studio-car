@@ -10,6 +10,7 @@ use App\Models\Background;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
 use App\Services\BackgroundService;
+use App\Services\PlanLimitService;
 use App\Services\VehiclePhotoService;
 use App\Services\VehicleProcessingService;
 use Flux\Flux;
@@ -124,7 +125,9 @@ class VehiclePhotos extends Component
         try {
             $count = $vehicleProcessingService->start($this->vehicle, $background);
         } catch (PlanLimitReached $exception) {
-            Flux::toast(variant: 'danger', text: $exception->getMessage());
+            Flux::modal('process-photos')->close();
+            Flux::toast(variant: 'warning', text: $exception->getMessage());
+            $this->dispatch('open-plans');
 
             return;
         }
@@ -132,6 +135,8 @@ class VehiclePhotos extends Component
         $this->vehicle->refresh();
         unset($this->photos, $this->isProcessing);
         $this->wasProcessing = true;
+
+        $this->dispatch('photos-processing');
 
         Flux::modal('process-photos')->close();
         Flux::toast(text: $count === 1
@@ -142,7 +147,7 @@ class VehiclePhotos extends Component
     /**
      * Polled while photos are being prepared or processed.
      */
-    public function checkProgress(): void
+    public function checkProgress(PlanLimitService $planLimitService): void
     {
         if ($this->wasProcessing && ! $this->isProcessing) {
             $failed = $this->photos->where('status', PhotoStatus::Failed)->count();
@@ -153,6 +158,10 @@ class VehiclePhotos extends Component
             );
 
             $this->dispatch('vehicle-status-changed');
+
+            if ($planLimitService->hasFinishedTrial($this->vehicle->company)) {
+                $this->dispatch('trial-finished');
+            }
         }
 
         $this->wasProcessing = $this->isProcessing;
@@ -167,12 +176,18 @@ class VehiclePhotos extends Component
         Flux::modal('photo-viewer')->show();
     }
 
-    public function updatedUploads(VehiclePhotoService $vehiclePhotoService): void
+    public function updatedUploads(VehiclePhotoService $vehiclePhotoService, PlanLimitService $planLimitService): void
     {
         $this->authorize('update', $this->vehicle);
 
         $remaining = $vehiclePhotoService->remainingSlots($this->vehicle);
         $maxPhotos = config('media.max_photos_per_vehicle');
+        $trialUploadsLeft = $planLimitService->trialUploadsLeft($this->vehicle->company);
+
+        if ($trialUploadsLeft !== null && $trialUploadsLeft < $remaining) {
+            $remaining = $trialUploadsLeft;
+            $maxPhotos = $this->vehicle->company->trial_photos;
+        }
 
         try {
             $this->validate([
@@ -183,9 +198,13 @@ class VehiclePhotos extends Component
                     'max:'.config('media.max_photo_size_kb'),
                 ],
             ], [
-                'uploads.max' => $remaining === 0
-                    ? "Este veículo já tem o máximo de {$maxPhotos} fotos."
-                    : "Você ainda pode enviar {$remaining} fotos para este veículo.",
+                'uploads.max' => match (true) {
+                    $trialUploadsLeft !== null && $remaining === $trialUploadsLeft => $remaining === 0
+                        ? "No teste você pode enviar até {$maxPhotos} fotos. Assine um plano para enviar mais."
+                        : "No teste você ainda pode enviar {$remaining} ".($remaining === 1 ? 'foto.' : 'fotos.'),
+                    $remaining === 0 => "Este veículo já tem o máximo de {$maxPhotos} fotos.",
+                    default => "Você ainda pode enviar {$remaining} fotos para este veículo.",
+                },
                 'uploads.*.extensions' => 'Envie fotos em JPG, PNG, WEBP ou HEIC.',
                 'uploads.*.max' => 'Cada foto pode ter até '.(config('media.max_photo_size_kb') / 1024).' MB.',
             ]);

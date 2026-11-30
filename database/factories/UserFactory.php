@@ -39,6 +39,7 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
+            'onboarded_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
         ];
@@ -57,6 +58,26 @@ class UserFactory extends Factory
     /**
      * Indicate that the user owns the company.
      */
+    /**
+     * A user who has not seen the guided tour yet.
+     */
+    public function notOnboarded(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'onboarded_at' => null,
+        ]);
+    }
+
+    /**
+     * A user who manages the platform: test invitations and so on.
+     */
+    public function platformAdmin(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'is_platform_admin' => true,
+        ]);
+    }
+
     public function owner(): static
     {
         return $this->afterCreating(fn (User $user) => $user->syncRoles(UserRole::Owner));

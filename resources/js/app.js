@@ -121,3 +121,76 @@ window.addEventListener('brand-theme-updated', (event) => {
         style.textContent = event.detail.css
     }
 })
+
+/**
+ * Destaca o elemento do passo do tour (atributo data-tour). O elemento pode
+ * aparecer depois (miniaturas prontas, botão de processar), então a posição
+ * é conferida em intervalos curtos.
+ */
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('guidedTour', (target = null) => ({
+        rect: null,
+        minimized: false,
+        scrolled: false,
+        timer: null,
+        frame: null,
+
+        init() {
+            if (! target) {
+                return;
+            }
+
+            // Um cálculo por quadro, e a captura pega a rolagem de qualquer
+            // container, não só a da página.
+            this.relocate = () => {
+                if (this.frame) {
+                    return;
+                }
+
+                this.frame = requestAnimationFrame(() => {
+                    this.frame = null;
+                    this.locate();
+                });
+            };
+            this.locate();
+            this.timer = setInterval(this.relocate, 400);
+            window.addEventListener('scroll', this.relocate, { passive: true, capture: true });
+            window.addEventListener('resize', this.relocate);
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+            cancelAnimationFrame(this.frame);
+            window.removeEventListener('scroll', this.relocate, { capture: true });
+            window.removeEventListener('resize', this.relocate);
+        },
+
+        locate() {
+            const element = Array.from(document.querySelectorAll(`[data-tour="${target}"]`))
+                .find((candidate) => candidate.offsetParent !== null);
+
+            if (! element) {
+                this.rect = null;
+
+                return;
+            }
+
+            if (! this.scrolled) {
+                element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                this.scrolled = true;
+            }
+
+            const box = element.getBoundingClientRect();
+            const padding = 4;
+
+            // Posição na página, não na janela: o destaque rola junto com o
+            // conteúdo, sem esperar o próximo cálculo.
+            this.rect = {
+                top: box.top + window.scrollY - padding,
+                left: box.left + window.scrollX - padding,
+                width: box.width + padding * 2,
+                height: box.height + padding * 2,
+            };
+        },
+    }));
+})

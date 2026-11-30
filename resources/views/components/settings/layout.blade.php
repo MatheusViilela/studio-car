@@ -1,3 +1,9 @@
+@props([
+    'heading' => null,
+    'subheading' => null,
+    'wide' => false,
+])
+
 <div class="flex items-start max-md:flex-col">
     <div class="me-10 w-full pb-4 md:w-[220px]">
         <flux:navlist aria-label="{{ __('Settings') }}">
@@ -7,6 +13,7 @@
             @can('update', auth()->user()->company)
                 <flux:navlist.item :href="route('company.edit')" wire:navigate>Empresa</flux:navlist.item>
             @endcan
+            <flux:navlist.item :href="route('billing.edit')" wire:navigate>Assinatura</flux:navlist.item>
         </flux:navlist>
     </div>
 
@@ -16,7 +23,7 @@
         <flux:heading>{{ $heading ?? '' }}</flux:heading>
         <flux:subheading>{{ $subheading ?? '' }}</flux:subheading>
 
-        <div class="mt-5 w-full max-w-lg">
+        <div @class(["mt-5 w-full", "max-w-lg" => ! $wide, "max-w-4xl" => $wide])>
             {{ $slot }}
         </div>
     </div>

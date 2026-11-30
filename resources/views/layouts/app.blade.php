@@ -17,7 +17,20 @@
                 <flux:sidebar.item icon="car" :href="route('vehicles.index')" :current="request()->routeIs('vehicles.*')" wire:navigate>
                     Veículos
                 </flux:sidebar.item>
+                <flux:sidebar.item icon="credit-card" :href="route('billing.edit')" :current="request()->routeIs('billing.*')" wire:navigate>
+                    Assinatura
+                </flux:sidebar.item>
             </flux:sidebar.nav>
+
+            @can('access-platform-admin')
+                <flux:sidebar.nav>
+                    <flux:sidebar.group heading="Plataforma">
+                        <flux:sidebar.item icon="envelope" :href="route('admin.invitations')" :current="request()->routeIs('admin.*')" wire:navigate>
+                            Convites de teste
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                </flux:sidebar.nav>
+            @endcan
 
             <flux:spacer />
 
@@ -49,8 +62,14 @@
         </flux:header>
 
         <flux:main>
+            <livewire:billing.plan-status />
+
             {{ $slot }}
         </flux:main>
+
+        @unless (auth()->user()->isOnboarded())
+            <livewire:onboarding.guided-tour />
+        @endunless
 
         @persist('toast')
             <flux:toast.group>

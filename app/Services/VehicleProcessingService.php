@@ -62,10 +62,12 @@ class VehicleProcessingService
         }
 
         if (! $this->planLimitService->canProcess($vehicle->company, $photos->count())) {
-            throw new PlanLimitReached;
+            throw new PlanLimitReached($this->planLimitService->refusalMessage($vehicle->company, $photos->count()));
         }
 
         DB::transaction(function () use ($vehicle, $background, $photos): void {
+            $this->planLimitService->record($vehicle->company, $photos);
+
             VehiclePhoto::withoutGlobalScopes()->whereKey($photos->modelKeys())->update([
                 'status' => PhotoStatus::Processing,
                 'background_id' => $background->id,

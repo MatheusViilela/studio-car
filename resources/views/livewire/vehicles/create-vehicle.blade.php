@@ -4,7 +4,7 @@
         <flux:heading size="xl" level="1">Novo veículo</flux:heading>
     </div>
 
-    <form wire:submit="save" class="flex flex-col gap-10">
+    <form wire:submit="save" class="flex flex-col gap-10" data-tour="vehicle-form">
         <x-vehicles.form-fields />
 
         <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">

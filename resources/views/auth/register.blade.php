@@ -1,12 +1,26 @@
 <x-layouts::auth :title="__('Register')">
     <div class="flex flex-col gap-6">
-        <x-auth.header :title="__('Create an account')" :description="__('Enter your details below to create your account')" />
+        @isset($invitation)
+            <x-auth.header title="Teste o EstudioCar" description="Crie a conta da sua concessionária para testar" />
+
+            <flux:callout icon="sparkles" color="blue">
+                <flux:callout.text>
+                    No ambiente de teste você transforma até {{ config('plans.trial_photos') }} fotos do pátio em fotos de estúdio, sem cartão e sem prazo.
+                </flux:callout.text>
+            </flux:callout>
+        @else
+            <x-auth.header :title="__('Create an account')" :description="__('Enter your details below to create your account')" />
+        @endisset
 
         <!-- Session Status -->
         <x-auth.session-status class="text-center" :status="session('status')" />
 
         <form method="POST" action="{{ route('register.store') }}" class="flex flex-col gap-6">
             @csrf
+            @isset($invitation)
+                <input type="hidden" name="invitation" value="{{ $invitation }}" />
+            @endisset
+            <flux:error name="invitation" />
             <!-- Company Name -->
             <flux:input
                 name="company_name"

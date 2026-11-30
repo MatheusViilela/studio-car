@@ -20,7 +20,9 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $company_id
  * @property string $name
  * @property string $email
+ * @property bool $is_platform_admin
  * @property Carbon|null $email_verified_at
+ * @property Carbon|null $onboarded_at
  * @property string $password
  * @property string|null $remember_token
  * @property Carbon|null $created_at
@@ -35,6 +37,13 @@ class User extends Authenticatable implements MustVerifyEmail
     use HasFactory, HasRoles, Notifiable;
 
     /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_platform_admin' => false,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
@@ -43,6 +52,8 @@ class User extends Authenticatable implements MustVerifyEmail
     {
         return [
             'email_verified_at' => 'datetime',
+            'onboarded_at' => 'datetime',
+            'is_platform_admin' => 'boolean',
             'password' => 'hashed',
         ];
     }
@@ -53,6 +64,16 @@ class User extends Authenticatable implements MustVerifyEmail
     public function company(): BelongsTo
     {
         return $this->belongsTo(Company::class);
+    }
+
+    public function isPlatformAdmin(): bool
+    {
+        return $this->is_platform_admin;
+    }
+
+    public function isOnboarded(): bool
+    {
+        return $this->onboarded_at !== null;
     }
 
     public function isOwner(): bool

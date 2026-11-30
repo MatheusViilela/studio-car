@@ -37,6 +37,7 @@ use Illuminate\Support\Number;
  * @property int|null $price_cents
  * @property string|null $fipe_code
  * @property string|null $notes
+ * @property string|null $listing_description Sales text written by the AI, ready to paste on listing sites.
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read User|null $creator

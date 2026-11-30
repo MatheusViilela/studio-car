@@ -32,7 +32,7 @@
                     </flux:text>
                 @elseif ($this->processableCount > 0 && $this->backgrounds->isNotEmpty())
                     <flux:modal.trigger name="process-photos">
-                        <flux:button variant="primary" icon="sparkles" class="max-sm:flex-1">
+                        <flux:button variant="primary" icon="sparkles" class="max-sm:flex-1" data-tour="process-photos">
                             {{ $this->processedCount > 0 ? 'Processar novamente' : 'Processar fotos' }}
                         </flux:button>
                     </flux:modal.trigger>
@@ -45,7 +45,7 @@
         <x-vehicles.photo-tips :open="$this->photos->isEmpty()" />
 
         {{-- Celular: câmera ou galeria. --}}
-        <div class="grid grid-cols-2 gap-3 sm:hidden">
+        <div class="grid grid-cols-2 gap-3 sm:hidden" data-tour="photo-upload">
             <label class="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent text-sm font-medium text-accent-foreground">
                 <flux:icon.camera variant="mini" />
                 Tirar fotos
@@ -60,6 +60,7 @@
 
         {{-- Desktop: arrastar e soltar. --}}
         <label
+            data-tour="photo-upload"
             class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-zinc-300 px-6 py-10 text-center transition max-sm:hidden dark:border-zinc-600"
             x-bind:class="dragging && 'border-accent! bg-accent/5'"
             x-on:dragover.prevent="dragging = true"
@@ -86,7 +87,12 @@
     @else
         <div
             class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-            @can('update', $vehicle) wire:sort="movePhoto" @endcan
+            data-tour="photo-grid"
+            @can('update', $vehicle)
+                wire:sort="movePhoto"
+                {{-- No toque, arrastar só depois de segurar: um toque simples abre a foto e a rolagem não move as fotos. --}}
+                wire:sort:config="{ delay: 300, delayOnTouchOnly: true, touchStartThreshold: 5 }"
+            @endcan
         >
             @foreach ($this->photos as $photo)
                 <div
@@ -112,6 +118,7 @@
                         <button
                             type="button"
                             wire:click="showPhoto({{ $photo->id }})"
+                            data-tour="processed-photo"
                             class="block size-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
                             aria-label="Ver antes e depois"
                         >
@@ -182,7 +189,7 @@
         </template>
     </div>
 
-    <flux:modal name="photo-viewer" class="w-full max-w-5xl p-0! md:p-0!">
+    <flux:modal name="photo-viewer" class="m-auto! w-[calc(100%-1.5rem)]! max-w-5xl overflow-hidden p-0! md:p-0!">
         @if ($this->viewingPhoto?->isProcessed())
             <div class="flex flex-col">
                 <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-4 pe-12">
@@ -233,7 +240,7 @@
         </flux:modal>
 
         @if ($this->photos->count() > 1)
-            <flux:text class="text-sm">Arraste as fotos para mudar a ordem. A primeira é a capa do anúncio. Fotos do interior: marque no menu de cada foto.</flux:text>
+            <flux:text class="text-sm">Arraste as fotos para mudar a ordem (no celular, segure a foto antes de arrastar). A primeira é a capa do anúncio. Fotos do interior: marque no menu de cada foto.</flux:text>
         @endif
     @endcan
 </section>

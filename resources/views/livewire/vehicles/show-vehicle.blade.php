@@ -51,4 +51,6 @@
             </div>
         @endif
     </section>
+
+    <livewire:vehicles.vehicle-listing :vehicle="$vehicle" />
 </div>

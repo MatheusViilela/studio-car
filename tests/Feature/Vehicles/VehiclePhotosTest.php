@@ -4,6 +4,8 @@ use App\Enums\PhotoKind;
 use App\Enums\VehicleStatus;
 use App\Livewire\Vehicles\VehiclePhotos;
 use App\Models\Background;
+use App\Models\Company;
+use App\Models\PhotoProcessing;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehiclePhoto;
@@ -107,7 +109,7 @@ test('prepared photos are shown and unprepared ones keep polling', function () {
 
 test('photos go to the studio with the chosen scene', function () {
     Bus::fake();
-    $user = User::factory()->create();
+    $user = User::factory()->for(Company::factory()->onTrial())->create();
     $vehicle = Vehicle::factory()->recycle($user->company)->create();
     VehiclePhoto::factory()->prepared()->for($vehicle)->create();
     Background::factory()->create(['position' => 0]);
@@ -225,4 +227,46 @@ test('a photo of another vehicle cannot be marked', function () {
         ->assertNotFound();
 
     expect($otherPhoto->refresh()->kind)->toBe(PhotoKind::Exterior);
+});
+
+test('a test company cannot upload more photos than its test allows', function () {
+    $user = User::factory()->for(Company::factory()->onTrial(3))->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    VehiclePhoto::factory()->count(2)->for($vehicle)->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->set('uploads', [UploadedFile::fake()->image('front.jpg'), UploadedFile::fake()->image('side.jpg')])
+        ->assertHasErrors(['uploads' => 'No teste você ainda pode enviar 1 foto.']);
+
+    expect($vehicle->photos()->count())->toBe(2);
+});
+
+test('the plans open when the photos cannot go to the studio', function () {
+    Bus::fake();
+    $user = User::factory()->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    VehiclePhoto::factory()->prepared()->for($vehicle)->create();
+    Background::factory()->create();
+
+    Livewire::actingAs($user)
+        ->test(VehiclePhotos::class, ['vehicle' => $vehicle])
+        ->call('process')
+        ->assertDispatched('open-plans');
+
+    expect($vehicle->refresh()->status)->toBe(VehicleStatus::Draft);
+    Bus::assertNothingBatched();
+});
+
+test('the plans are offered when the last test photo is ready', function () {
+    $user = User::factory()->for(Company::factory()->onTrial(1))->create();
+    $vehicle = Vehicle::factory()->recycle($user->company)->create();
+    $vehicle->forceFill(['status' => VehicleStatus::Processing])->save();
+    PhotoProcessing::factory()->for($user->company)->create();
+
+    $component = Livewire::actingAs($user)->test(VehiclePhotos::class, ['vehicle' => $vehicle]);
+
+    $vehicle->forceFill(['status' => VehicleStatus::Ready])->save();
+
+    $component->call('checkProgress')->assertDispatched('trial-finished');
 });

@@ -60,11 +60,13 @@ app/
 ## Entidades
 
 - `companies`: a empresa é o tenant e o Billable (trait `Billable`, `Cashier::useCustomerModel(Company::class)`). Tem `logo_path` (aplicado nas fotos processadas) e `brand_color` (hex, opcional). A cor da marca substitui a cor de destaque da interface após o login; as variações legíveis para texto e modo escuro são derivadas em `App\Services\BrandColor`. Só owner e admin editam (Configurações → Empresa).
-- `users`: pertencem a uma company. Papéis (`owner`, `admin`, `member`) via spatie/laravel-permission, sem teams (cada usuário pertence a uma única empresa). Os nomes dos papéis vêm do enum `App\Enums\UserRole`; use sempre o enum (`$user->hasRole(UserRole::Owner)`), nunca a string solta. Permissions ainda não são usadas.
-- `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`).
+- `users`: pertencem a uma company. Papéis (`owner`, `admin`, `member`) via spatie/laravel-permission, sem teams (cada usuário pertence a uma única empresa). Os nomes dos papéis vêm do enum `App\Enums\UserRole`; use sempre o enum (`$user->hasRole(UserRole::Owner)`), nunca a string solta. Permissions ainda não são usadas. `is_platform_admin` é outra coisa: o administrador da plataforma (convites de teste), concedido com `php artisan app:make-platform-admin {email}`, gate `access-platform-admin`; a empresa dele não tem limite de fotos. `onboarded_at` nulo mostra o tour guiado (`OnboardingService`).
+- `vehicles`: `company_id`, `created_by`, dados do veículo, `status` (`draft`, `processing`, `ready`), `listing_description` (descrição de venda escrita pela IA via `ListingWriter`, bind `OpenAiListingWriter` com `OPENAI_TEXT_MODEL` ou `FakeListingWriter` sem chave, em streaming com `wire:stream`; o prompt proíbe inventar o que não está nos dados ou nas observações, e a placa nunca vai para a IA).
 - `vehicle_photos`: `company_id`, `vehicle_id`, `background_id`, `kind` (`exterior` ou `interior`, marcado pelo lojista; interior mantém a cabine no lugar, recebe ajuste de luz e cor e mostra o cenário desfocado através dos vidros, usando a máscara do recorte, sem a IA de integração), `source_path` (arquivo exatamente como enviado, pode ser HEIC; nunca alterado nem apagado), `original_path` (JPEG na orientação correta, gerado do source; entrada do pipeline e imagem "antes"), `thumbnail_path`, `mask_path` (máscara do veículo, reaproveitada ao reprocessar para não pagar outro recorte), `processed_path`, `processed_thumbnail_path`, `transform` (escala e deslocamento usados para pôr o original no cenário; alinha o slider de antes e depois), `width`, `height`, `status` (`pending`, `processing`, `done`, `failed`), `position`, `error_message`, `provider`, `cost_cents`, `processed_at`. Disco definido em `config/media.php` (`MEDIA_DISK`).
 - `backgrounds`: cenários. `company_id` nulo = cenário global da plataforma, visível para todas as empresas (o model tem scope próprio em vez do `BelongsToCompany`). `floor_line` é a altura (0 a 1) onde os pneus tocam o chão. Os globais são estúdios desenhados pelo `StudioBackdropRenderer` (Imagick, sem IA) e criados pelo `BackgroundSeeder`, que pode rodar de novo sem duplicar. A empresa escolhe o padrão em `companies.default_background_id`; sem escolha, vale o primeiro disponível (`BackgroundService::defaultFor`).
 - `subscriptions` / `subscription_items`: tabelas do Cashier com `company_id` no lugar de `user_id`.
+- `trial_invitations`: links de cadastro no ambiente de teste, criados pelo administrador da plataforma. Guarda só o hash do token (o link aparece uma vez), validade, uso e revogação. Sem escopo de empresa.
+- `photo_processings`: uma linha por foto enviada ao estúdio (reprocessar também conta), base do consumo do plano e do teste.
 
 Use enums PHP nativos (backed enums) para os status e roles, com cast no model.
 
@@ -107,7 +109,9 @@ Com `STUDIO_PIPELINE=generative`, decisão do dono do produto para teste, a Open
 ## Pagamentos
 
 - Billing por empresa, nunca por usuário.
-- Limites de plano ficam em `config/plans.php`, mapeando o `price_id` do Stripe para os limites (ex.: veículos por mês). Não usar metered billing no MVP.
+- Limites de plano ficam em `config/plans.php`, mapeando o `price_id` do Stripe para as fotos por mês. `php artisan app:create-stripe-plans` cria produtos e preços no Stripe e mostra os `price_id`. Não usar metered billing no MVP.
+- `PlanLimitService` decide quantas fotos a empresa ainda pode processar: com assinatura ativa, as fotos do plano no mês; vinda de convite de teste, `companies.trial_photos` (3) no total e sem prazo, sem poder enviar mais fotos do que isso; cadastro normal, nenhuma até assinar.
+- Assinar é pelo Stripe Checkout e gerenciar (cartão, troca de plano, cancelamento) pelo portal do Stripe (`BillingService`); só owner e admin. Ao acabar o teste ou bater no limite, abre o modal de planos (evento de navegador `open-plans`).
 - Webhooks do Stripe tratados desde o início (pagamento recusado, cancelamento, fim do trial).
 - Chaves e `price_id` sempre via `.env`/config, nunca no código.
 
