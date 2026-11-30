@@ -39,7 +39,7 @@
                     >
                         <div class="flex aspect-[4/3] items-center justify-center overflow-hidden bg-zinc-100 dark:bg-zinc-800">
                             @if ($vehicle->coverPhoto?->isPrepared())
-                                <img src="{{ $vehicle->coverPhoto->thumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-[1.02]" />
+                                <img src="{{ $vehicle->coverPhoto->bestThumbnailUrl() }}" alt="" loading="lazy" class="size-full object-cover transition duration-300 group-hover:scale-[1.02]" />
                             @else
                                 <flux:icon.car class="size-10 text-zinc-300 dark:text-zinc-600" />
                             @endif

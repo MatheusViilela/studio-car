@@ -12,20 +12,33 @@
             @endif
         </div>
 
-        @can('update', $vehicle)
-            @if ($this->isProcessing)
-                <flux:text class="flex items-center gap-2 text-sm">
-                    <flux:icon.loading variant="mini" />
-                    Levando as fotos para o estúdio…
-                </flux:text>
-            @elseif ($this->processableCount > 0 && $this->backgrounds->isNotEmpty())
-                <flux:modal.trigger name="process-photos">
-                    <flux:button variant="primary" icon="sparkles" class="max-sm:w-full">
-                        {{ $this->photos->contains(fn ($photo) => $photo->isProcessed()) ? 'Processar novamente' : 'Processar fotos' }}
-                    </flux:button>
-                </flux:modal.trigger>
+        <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+            @if (! $this->isProcessing && $this->processedCount > 0)
+                <flux:button
+                    :href="route('vehicles.photos.download', $vehicle)"
+                    icon="arrow-down-tray"
+                    class="max-sm:flex-1"
+                    data-test="download-photos-button"
+                >
+                    {{ $this->processedCount === 1 ? 'Baixar foto' : 'Baixar fotos' }}
+                </flux:button>
             @endif
-        @endcan
+
+            @can('update', $vehicle)
+                @if ($this->isProcessing)
+                    <flux:text class="flex items-center gap-2 text-sm">
+                        <flux:icon.loading variant="mini" />
+                        Levando as fotos para o estúdio…
+                    </flux:text>
+                @elseif ($this->processableCount > 0 && $this->backgrounds->isNotEmpty())
+                    <flux:modal.trigger name="process-photos">
+                        <flux:button variant="primary" icon="sparkles" class="max-sm:flex-1">
+                            {{ $this->processedCount > 0 ? 'Processar novamente' : 'Processar fotos' }}
+                        </flux:button>
+                    </flux:modal.trigger>
+                @endif
+            @endcan
+        </div>
     </div>
 
     @can('update', $vehicle)
@@ -129,6 +142,12 @@
                                     <flux:button size="xs" icon="ellipsis-horizontal" class="bg-white/90! backdrop-blur dark:bg-zinc-900/90!" aria-label="Opções da foto" />
 
                                     <flux:menu>
+                                        @if ($photo->isProcessed())
+                                            <flux:menu.item icon="arrow-down-tray" :href="route('vehicles.photos.download-one', [$vehicle, $photo])">
+                                                Baixar foto de estúdio
+                                            </flux:menu.item>
+                                            <flux:menu.separator />
+                                        @endif
                                         <flux:menu.item
                                             :icon="$photo->isInterior() ? null : 'check'"
                                             wire:click="changePhotoKind({{ $photo->id }}, 'exterior')"
@@ -166,9 +185,18 @@
     <flux:modal name="photo-viewer" class="w-full max-w-5xl p-0! md:p-0!">
         @if ($this->viewingPhoto?->isProcessed())
             <div class="flex flex-col">
-                <div class="px-5 pt-5 pb-4 pe-12">
-                    <flux:heading size="lg">Antes e depois</flux:heading>
-                    <flux:text class="mt-1 text-sm">Arraste a divisória para comparar com a foto original.</flux:text>
+                <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-5 pb-4 pe-12">
+                    <div>
+                        <flux:heading size="lg">Antes e depois</flux:heading>
+                        <flux:text class="mt-1 text-sm">Arraste a divisória para comparar com a foto original.</flux:text>
+                    </div>
+                    <flux:button
+                        size="sm"
+                        icon="arrow-down-tray"
+                        :href="route('vehicles.photos.download-one', [$vehicle, $this->viewingPhoto])"
+                    >
+                        Baixar
+                    </flux:button>
                 </div>
 
                 <x-before-after

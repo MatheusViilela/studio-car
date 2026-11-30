@@ -147,6 +147,14 @@ class VehiclePhoto extends Model
         return $this->temporaryUrl($this->processed_thumbnail_path);
     }
 
+    /**
+     * The studio thumbnail once the photo is processed, the original one before.
+     */
+    public function bestThumbnailUrl(): ?string
+    {
+        return $this->isProcessed() ? $this->processedThumbnailUrl() : $this->thumbnailUrl();
+    }
+
     private function temporaryUrl(?string $path): ?string
     {
         if ($path === null) {

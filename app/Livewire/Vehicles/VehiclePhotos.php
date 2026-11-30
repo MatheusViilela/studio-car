@@ -24,6 +24,7 @@ use Livewire\WithFileUploads;
 /**
  * @property-read Collection<int, VehiclePhoto> $photos
  * @property-read bool $isProcessing
+ * @property-read int $processedCount
  * @property-read VehiclePhoto|null $viewingPhoto
  */
 class VehiclePhotos extends Component
@@ -94,6 +95,12 @@ class VehiclePhotos extends Component
     public function backgrounds(): Collection
     {
         return Background::availableTo($this->vehicle->company)->get();
+    }
+
+    #[Computed]
+    public function processedCount(): int
+    {
+        return $this->photos->filter(fn (VehiclePhoto $photo): bool => $photo->isProcessed())->count();
     }
 
     #[Computed]
